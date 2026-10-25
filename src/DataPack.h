@@ -37,6 +37,7 @@ uint8 glyphData[variable]
 */
 
 #define NUM_FONT_SIZES 3
+#define MAX_FONT_SIZE_OFFSET (NUM_FONT_SIZES - 1)
 
 struct DataPackEntry
 {
@@ -81,7 +82,12 @@ struct DataPack
 	bool LoadPreset(Preset preset);
 	bool Load(const char* path);
 	Font* GetFont(int fontSize, FontStyle::Type fontStyle);
+	// Page text goes through this so it can be made smaller or larger (F7 / F8)
+	Font* GetPageFont(int fontSize, FontStyle::Type fontStyle);
 	MouseCursorData* GetMouseCursorData(MouseCursor::Type type);
+
+	// Steps added to the size of page text, from -MAX_FONT_SIZE_OFFSET to MAX_FONT_SIZE_OFFSET
+	int fontSizeOffset;
 
 private:
 	void* LoadAsset(FILE* fs, DataPackHeader& header, const char* entryName, void* buffer = NULL);

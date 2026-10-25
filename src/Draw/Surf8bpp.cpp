@@ -494,7 +494,8 @@ void DrawSurface_8BPP::InvertRect(DrawContext& context, int x, int y, int width,
 
 		while (count--)
 		{
-			*VRAMptr++ ^= 0xf;
+			*VRAMptr = INVERT_RGB666(*VRAMptr);
+			VRAMptr++;
 		}
 
 		height--;

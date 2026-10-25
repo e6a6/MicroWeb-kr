@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #include "App.h"
 #include "Hangul.h"
+#include "DataPack.h"
+#include "Features.h"
 #include "Platform.h"
 #include "HTTP.h"
 #include "Image/Decoder.h"
@@ -31,6 +33,9 @@ App::App()
 	requestedNewPage = false;
 	loadTaskTargetNode = nullptr;
 	running = false;
+	exePath = nullptr;
+	loadDoneMessage = nullptr;
+	helpReturnScrollY = 0;
 
 	memset(pageHistoryBuffer, 0, MAX_PAGE_HISTORY_BUFFER_SIZE);
 	pageHistoryPtr = pageHistoryBuffer;
@@ -62,6 +67,9 @@ void App::Run(int argc, char* argv[])
 	config.useSwap = false;
 	config.useEMS = true;
 	config.useXMS = true;
+	config.noHome = false;
+	Assets.fontSizeOffset = 0;
+	exePath = argc > 0 ? argv[0] : nullptr;
 
 	if (argc > 1)
 	{
@@ -99,6 +107,10 @@ void App::Run(int argc, char* argv[])
 			{
 				config.useXMS = false;
 			}
+			else if (!stricmp(argv[n], "-nohome"))
+			{
+				config.noHome = true;
+			}
 			else if (!strnicmp(argv[n], "-italic=", 8))
 			{
 				int lean = atoi(argv[n] + 8);
@@ -123,13 +135,26 @@ void App::Run(int argc, char* argv[])
 	page.Reset();
 	pageRenderer.Init();
 
+#if MW_FEATURE_MENU
+	static const char* startHint = "F1 Help  F6 Address  F10 Menu";
+#else
+	static const char* startHint = "F1 Help  F6 Address";
+#endif
+
 	if (targetURL)
 	{
 		OpenURL(HTTPRequest::Get, targetURL);
+		loadDoneMessage = startHint;
+	}
+	else if (!config.noHome && OpenHomePage(false))
+	{
+		loadDoneMessage = startHint;
 	}
 	else
 	{
+		// The empty page still goes through the finished stage, which shows this
 		ui.FocusNode(ui.addressBarNode);
+		loadDoneMessage = startHint;
 	}
 
 	while (running)
@@ -137,157 +162,162 @@ void App::Run(int argc, char* argv[])
 		Platform::Update();
 		Platform::input->RefreshMouse();
 
-		if (pageLoadTask.HasContent())
+		// Loading waits while the menu or the exit prompt is up, so nothing draws over them
+		if (!ui.IsModal())
 		{
-			if (requestedNewPage)
+			if (pageLoadTask.HasContent())
 			{
-				if (pageLoadTask.downloadFile)
-				{
-					ui.SetStatusMessage("Downloading content...", StatusBarNode::GeneralStatus);
-				}
-				else
-				{
-					ResetPage();
-					page.pageURL = pageLoadTask.GetURL();
-					ui.UpdateAddressBar(page.pageURL);
-					loadTaskTargetNode = page.GetRootNode();
-					ui.SetStatusMessage("Parsing page content...", StatusBarNode::GeneralStatus);
-					if (!parser.SetContentType(pageLoadTask.GetContentType()))
-					{
-						if (pageLoadTask.type == LoadTask::RemoteFile)
-						{
-							ShowDownloadDialogPage();
-						}
-						else
-						{
-							ShowErrorPage("Unsupported file format");
-						}
-					}
-				}
-
-				requestedNewPage = false;
-			}
-
-			clock_t loadEndTime = clock() + UPDATE_TIME_SLICE;
-			do 
-			{
-				size_t bytesRead = pageLoadTask.GetContent(loadBuffer, APP_LOAD_BUFFER_SIZE);
-				if (bytesRead)
+				if (requestedNewPage)
 				{
 					if (pageLoadTask.downloadFile)
 					{
-						fwrite(loadBuffer, 1, bytesRead, pageLoadTask.downloadFile);
+						ui.SetStatusMessage("Downloading content...", StatusBarNode::GeneralStatus);
 					}
 					else
 					{
-						if (pageLoadTask.debugDumpFile)
+						ResetPage();
+						page.pageURL = pageLoadTask.GetURL();
+						ui.UpdateAddressBar(page.pageURL);
+						loadTaskTargetNode = page.GetRootNode();
+						ui.SetStatusMessage("Parsing page content...", StatusBarNode::GeneralStatus);
+						if (!parser.SetContentType(pageLoadTask.GetContentType()))
 						{
-							fwrite(loadBuffer, 1, bytesRead, pageLoadTask.debugDumpFile);
+							if (pageLoadTask.type == LoadTask::RemoteFile)
+							{
+								ShowDownloadDialogPage();
+							}
+							else
+							{
+								ShowErrorPage("Unsupported file format");
+							}
 						}
+					}
 
-						parser.Parse(loadBuffer, bytesRead);
-					}
-				}
-				else break;
-
-				Platform::input->RefreshMouse();
-			} while (clock() < loadEndTime && !Platform::input->HasInputPending());
-			
-		}
-		else
-		{
-			if (requestedNewPage)
-			{
-				if (pageLoadTask.type == LoadTask::RemoteFile)
-				{
-					if (!pageLoadTask.request)
-					{
-						if (Platform::network->IsConnected())
-						{
-							ShowErrorPage("Failed to make network request");
-						}
-						else
-						{
-							ShowErrorPage("No network interface available");
-						}
-						requestedNewPage = false;
-					}
-					else if (pageLoadTask.request->GetStatus() == HTTPRequest::Error)
-					{
-						ShowErrorPage(pageLoadTask.request->GetStatusString());
-						requestedNewPage = false;
-					}
-					else if (pageLoadTask.request->GetStatus() == HTTPRequest::UnsupportedHTTPS)
-					{
-						ShowNoHTTPSPage();
-						requestedNewPage = false;
-					}
-				}
-				else if (pageLoadTask.type == LoadTask::LocalFile)
-				{
-					ui.UpdateAddressBar(pageLoadTask.GetURL());
-					ShowErrorPage("File not found");
 					requestedNewPage = false;
 				}
-			}
-			else if (pageLoadTask.downloadFile)
-			{
-				if (!pageLoadTask.IsBusy())
-				{
-					fclose(pageLoadTask.downloadFile);
-					pageLoadTask.downloadFile = NULL;
-					ShowDownloadEndedPage("Download complete!");
-				}
-			}
-			else if (!parser.IsFinished())
-			{
-				parser.Finish();
-			}
-		}
 
-		if (pageContentLoadTask.HasContent())
-		{
-			clock_t contentLoadEndTime = clock() + UPDATE_TIME_SLICE;
-			do
-			{
-				size_t bytesRead = pageContentLoadTask.GetContent(loadBuffer, APP_LOAD_BUFFER_SIZE);
-				if (bytesRead)
+				clock_t loadEndTime = clock() + UPDATE_TIME_SLICE;
+				do 
 				{
-					bool stillProcessing = loadTaskTargetNode->Handler().ParseContent(loadTaskTargetNode, loadBuffer, bytesRead);
-					if (!stillProcessing)
+					size_t bytesRead = pageLoadTask.GetContent(loadBuffer, APP_LOAD_BUFFER_SIZE);
+					if (bytesRead)
 					{
-						pageContentLoadTask.Stop();
-					}
-				}
-				else break;
-
-				Platform::input->RefreshMouse();
-			} while (clock() < contentLoadEndTime && !Platform::input->HasInputPending());
-		}
-		else if(!pageContentLoadTask.IsBusy())
-		{
-			if (loadTaskTargetNode)
-			{
-				loadTaskTargetNode->Handler().FinishContent(loadTaskTargetNode, pageContentLoadTask);
-				loadTaskTargetNode = page.ProcessNextLoadTask(loadTaskTargetNode, pageContentLoadTask);
-
-				if (!loadTaskTargetNode && page.layout.IsFinished())
-				{
-					if (MemoryManager::pageAllocator.GetError())
-					{
-						page.GetApp().ui.SetStatusMessage("Out of memory when loading page", StatusBarNode::GeneralStatus);
-					}
-					else
-					{
-						// Missing Hangul font files are reported once a page using Hangul has finished loading
-						const char* hangulWarning = Hangul::TakeWarning();
-						if (hangulWarning)
+						if (pageLoadTask.downloadFile)
 						{
-							page.GetApp().ui.SetStatusMessage(hangulWarning, StatusBarNode::GeneralStatus);
+							fwrite(loadBuffer, 1, bytesRead, pageLoadTask.downloadFile);
 						}
 						else
 						{
-							page.GetApp().ui.ClearStatusMessage(StatusBarNode::GeneralStatus);
+							if (pageLoadTask.debugDumpFile)
+							{
+								fwrite(loadBuffer, 1, bytesRead, pageLoadTask.debugDumpFile);
+							}
+
+							parser.Parse(loadBuffer, bytesRead);
+						}
+					}
+					else break;
+
+					Platform::input->RefreshMouse();
+				} while (clock() < loadEndTime && !Platform::input->HasInputPending());
+			
+			}
+			else
+			{
+				if (requestedNewPage)
+				{
+					if (pageLoadTask.type == LoadTask::RemoteFile)
+					{
+						if (!pageLoadTask.request)
+						{
+							if (Platform::network->IsConnected())
+							{
+								ShowErrorPage("Failed to make network request");
+							}
+							else
+							{
+								ShowErrorPage("No network interface available");
+							}
+							requestedNewPage = false;
+						}
+						else if (pageLoadTask.request->GetStatus() == HTTPRequest::Error)
+						{
+							ShowErrorPage(pageLoadTask.request->GetStatusString());
+							requestedNewPage = false;
+						}
+						else if (pageLoadTask.request->GetStatus() == HTTPRequest::UnsupportedHTTPS)
+						{
+							ShowNoHTTPSPage();
+							requestedNewPage = false;
+						}
+					}
+					else if (pageLoadTask.type == LoadTask::LocalFile)
+					{
+						ui.UpdateAddressBar(pageLoadTask.GetURL());
+						ShowErrorPage("File not found");
+						requestedNewPage = false;
+					}
+				}
+				else if (pageLoadTask.downloadFile)
+				{
+					if (!pageLoadTask.IsBusy())
+					{
+						fclose(pageLoadTask.downloadFile);
+						pageLoadTask.downloadFile = NULL;
+						ShowDownloadEndedPage("Download complete!");
+					}
+				}
+				else if (!parser.IsFinished())
+				{
+					parser.Finish();
+				}
+			}
+
+			if (pageContentLoadTask.HasContent())
+			{
+				clock_t contentLoadEndTime = clock() + UPDATE_TIME_SLICE;
+				do
+				{
+					size_t bytesRead = pageContentLoadTask.GetContent(loadBuffer, APP_LOAD_BUFFER_SIZE);
+					if (bytesRead)
+					{
+						bool stillProcessing = loadTaskTargetNode->Handler().ParseContent(loadTaskTargetNode, loadBuffer, bytesRead);
+						if (!stillProcessing)
+						{
+							pageContentLoadTask.Stop();
+						}
+					}
+					else break;
+
+					Platform::input->RefreshMouse();
+				} while (clock() < contentLoadEndTime && !Platform::input->HasInputPending());
+			}
+			else if(!pageContentLoadTask.IsBusy())
+			{
+				if (loadTaskTargetNode)
+				{
+					loadTaskTargetNode->Handler().FinishContent(loadTaskTargetNode, pageContentLoadTask);
+					loadTaskTargetNode = page.ProcessNextLoadTask(loadTaskTargetNode, pageContentLoadTask);
+
+					if (!loadTaskTargetNode && page.layout.IsFinished())
+					{
+						if (MemoryManager::pageAllocator.GetError())
+						{
+							page.GetApp().ui.SetStatusMessage("Out of memory when loading page", StatusBarNode::GeneralStatus);
+						}
+						else
+						{
+							// Missing Hangul font files are reported once a page using Hangul has finished loading
+							const char* hangulWarning = Hangul::TakeWarning();
+							if (hangulWarning)
+							{
+								page.GetApp().ui.SetStatusMessage(hangulWarning, StatusBarNode::GeneralStatus);
+								loadDoneMessage = nullptr;
+							}
+							else
+							{
+								ShowLoadDoneMessage();
+							}
 						}
 					}
 				}
@@ -296,7 +326,11 @@ void App::Run(int argc, char* argv[])
 		//if (loadTask.type == LoadTask::RemoteFile && loadTask.request && loadTask.request->GetStatus() == HTTPRequest::Connecting)
 		//	ui.SetStatusMessage(loadTask.request->GetStatusString());
 
-		page.layout.Update();
+		// Layout also waits, as it redraws the scroll bar under the menu
+		if (!ui.IsModal())
+		{
+			page.layout.Update();
+		}
 		pageRenderer.Update();
 		ui.Update();
 	}
@@ -548,6 +582,14 @@ void App::RequestNewPage(HTTPRequest::RequestType requestType, const char* url, 
 	if (!url || !*url)
 		return;
 
+	ui.SetPendingScroll(0);
+
+	if (!strnicmp(url, "about:", 6))
+	{
+		ShowInternalPage(url);
+		return;
+	}
+
 	StopLoad();
 	pageLoadTask.Load(requestType, url, options);
 	requestedNewPage = true;
@@ -602,6 +644,9 @@ void App::ShowErrorPage(const char* message)
 	StopLoad();
 	ResetPage();
 
+	// A message meant for the page that failed, such as the new text size
+	loadDoneMessage = nullptr;
+
 	page.SetTitle("Error");
 
 	page.pageURL = pageLoadTask.GetURL();
@@ -642,16 +687,37 @@ void App::ShowNoHTTPSPage()
 	parser.Finish();
 }
 
+void App::ShowLoadDoneMessage()
+{
+	if (loadDoneMessage)
+	{
+		ui.SetStatusMessage(loadDoneMessage, StatusBarNode::GeneralStatus);
+		loadDoneMessage = nullptr;
+	}
+	else
+	{
+		ui.ClearStatusMessage(StatusBarNode::GeneralStatus);
+	}
+}
+
 void App::PreviousPage()
 {
 	if (pageHistoryPtr > pageHistoryBuffer)
 	{
+		bool leavingHelp = !strcmp(page.pageURL.url, "about:help");
+
 		do
 		{
 			pageHistoryPtr--;
 		} while (pageHistoryPtr > pageHistoryBuffer && pageHistoryPtr[-1]);
 
 		RequestNewPage(HTTPRequest::Get, pageHistoryPtr);
+
+		if (leavingHelp)
+		{
+			ui.SetPendingScroll(helpReturnScrollY);
+			helpReturnScrollY = 0;
+		}
 	}
 }
 
@@ -668,12 +734,14 @@ void App::NextPage()
 	}
 }
 
-void App::ReloadPage()
+bool App::ReloadPage()
 {
 	if (*pageHistoryPtr)
 	{
 		RequestNewPage(HTTPRequest::Get, pageHistoryPtr);
+		return true;
 	}
+	return false;
 }
 
 void App::LoadImageNodeContent(Node* node)

@@ -1016,7 +1016,7 @@ void HTMLParser::ParseChar(char c)
 			bool isEmptyLine = textBufferSize == 0;
 			FlushTextBuffer();
 
-			int padding = Assets.GetFont(0, FontStyle::Monospace)->glyphHeight;
+			int padding = Assets.GetPageFont(0, FontStyle::Monospace)->glyphHeight;
 			EmitNode(BreakNode::Construct(MemoryManager::pageAllocator, isEmptyLine ? padding : 0));
 			// TODO-refactor
 			//page.BreakTextLine();

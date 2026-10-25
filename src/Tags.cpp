@@ -116,21 +116,21 @@ const HTMLTagHandler* DetermineTag(const char* str)
 
 void HrTagHandler::Open(class HTMLParser& parser, char* attributeStr) const
 {
-	int padding = Assets.GetFont(1, FontStyle::Bold)->glyphHeight;
+	int padding = Assets.GetPageFont(1, FontStyle::Bold)->glyphHeight;
 	parser.EmitNode(BreakNode::Construct(MemoryManager::pageAllocator, padding, true));
 }
 
 void BrTagHandler::Open(class HTMLParser& parser, char* attributeStr) const
 {
 	int fontSize = parser.CurrentContext().node->GetStyle().fontSize;
-	int padding = Assets.GetFont(fontSize, FontStyle::Regular)->glyphHeight;
+	int padding = Assets.GetPageFont(fontSize, FontStyle::Regular)->glyphHeight;
 	parser.EmitNode(BreakNode::Construct(MemoryManager::pageAllocator, padding, false, true));
 }
 
 void HTagHandler::Open(class HTMLParser& parser, char* attributeStr) const
 {
 	int fontSize = size >= 3 ? 1 : 2;
-	int padding = Assets.GetFont(fontSize, FontStyle::Bold)->glyphHeight / 2;
+	int padding = Assets.GetPageFont(fontSize, FontStyle::Bold)->glyphHeight / 2;
 	parser.EmitNode(BreakNode::Construct(MemoryManager::pageAllocator, padding));
 	parser.PushContext(StyleNode::ConstructFontStyle(MemoryManager::pageAllocator, FontStyle::Bold, fontSize), this);
 }
@@ -138,7 +138,7 @@ void HTagHandler::Open(class HTMLParser& parser, char* attributeStr) const
 void HTagHandler::Close(class HTMLParser& parser) const
 {
 	int fontSize = size >= 3 ? 1 : 2;
-	int padding = Assets.GetFont(fontSize, FontStyle::Bold)->glyphHeight / 2;
+	int padding = Assets.GetPageFont(fontSize, FontStyle::Bold)->glyphHeight / 2;
 	parser.PopContext(this);
 	parser.EmitNode(BreakNode::Construct(MemoryManager::pageAllocator, padding));
 }
@@ -192,7 +192,7 @@ void ATagHandler::Close(class HTMLParser& parser) const
 void BlockTagHandler::Open(class HTMLParser& parser, char* attributeStr) const
 {
 	// TODO-refactor
-	int lineHeight = Assets.GetFont(1, FontStyle::Regular)->glyphHeight;
+	int lineHeight = Assets.GetPageFont(1, FontStyle::Regular)->glyphHeight;
 	parser.PushContext(BlockNode::Construct(MemoryManager::pageAllocator, leftMarginPadding, useVerticalPadding ? lineHeight >> 1 : 0), this);
 }
 void BlockTagHandler::Close(class HTMLParser& parser) const
@@ -579,7 +579,7 @@ void PreformattedTagHandler::Open(class HTMLParser& parser, char* attributeStr) 
 	parser.PushPreFormatted();
 	parser.EmitNode(BreakNode::Construct(MemoryManager::pageAllocator));
 
-	int lineHeight = Assets.GetFont(1, FontStyle::Regular)->glyphHeight;
+	int lineHeight = Assets.GetPageFont(1, FontStyle::Regular)->glyphHeight;
 	int padding = lineHeight >> 1;
 	parser.PushContext(BlockNode::Construct(MemoryManager::pageAllocator, padding, padding), this);
 	parser.PushContext(StyleNode::ConstructFontStyle(MemoryManager::pageAllocator, FontStyle::Monospace), this);

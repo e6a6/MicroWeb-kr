@@ -142,6 +142,7 @@
     <ClCompile Include="..\..\src\App.cpp" />
     <ClCompile Include="..\..\src\Colour.cpp" />
     <ClCompile Include="..\..\src\DataPack.cpp" />
+    <ClCompile Include="..\..\src\Draw\SaveRect.cpp" />
     <ClCompile Include="..\..\src\Draw\Surf1bpp.cpp" />
     <ClCompile Include="..\..\src\Draw\Surf2bpp.cpp" />
     <ClCompile Include="..\..\src\Draw\Surf8bpp.cpp" />
@@ -174,6 +175,9 @@
     <ClCompile Include="..\..\src\Font.cpp" />
     <ClCompile Include="..\..\src\Hangul.cpp" />
     <ClCompile Include="..\..\src\HanIME.cpp" />
+    <ClCompile Include="..\..\src\Menu.cpp" />
+    <ClCompile Include="..\..\src\Commands.cpp" />
+    <ClCompile Include="..\..\src\HelpPage.cpp" />
     <ClCompile Include="..\..\src\Interface.cpp" />
     <ClCompile Include="..\..\src\Microweb.cpp" />
     <ClCompile Include="..\..\src\Page.cpp" />
@@ -227,6 +231,8 @@
     <ClInclude Include="..\..\src\Font.h" />
     <ClInclude Include="..\..\src\Hangul.h" />
     <ClInclude Include="..\..\src\HanIME.h" />
+    <ClInclude Include="..\..\src\Menu.h" />
+    <ClInclude Include="..\..\src\Features.h" />
     <ClInclude Include="..\..\src\Interface.h" />
     <ClInclude Include="..\..\src\Page.h" />
     <ClInclude Include="..\..\src\Parser.h" />

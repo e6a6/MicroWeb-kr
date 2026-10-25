@@ -101,6 +101,28 @@ Font* DataPack::GetFont(int fontSize, FontStyle::Type fontStyle)
 	}
 }
 
+Font* DataPack::GetPageFont(int fontSize, FontStyle::Type fontStyle)
+{
+	int index = FontSizeToIndex(fontSize) + fontSizeOffset;
+	if (index < 0)
+	{
+		index = 0;
+	}
+	else if (index >= NUM_FONT_SIZES)
+	{
+		index = NUM_FONT_SIZES - 1;
+	}
+
+	if (fontStyle & FontStyle::Monospace)
+	{
+		return monoFonts[index];
+	}
+	else
+	{
+		return fonts[index];
+	}
+}
+
 MouseCursorData* DataPack::GetMouseCursorData(MouseCursor::Type type)
 {
 	switch (type)

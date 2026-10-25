@@ -1,10 +1,12 @@
 bin = MicroWeb.exe
 SRC_PATH = ..\..\src
 OBJDIR=obj
-objects = MicroWeb.obj App.obj Parser.obj Tags.obj Platform.obj Colour.obj Hercules.obj BIOSVid.obj VidModes.obj Font.obj Hangul.obj HanIME.obj Style.obj Interface.obj DOSInput.obj DOSNet.obj Page.obj Layout.obj Node.obj Text.obj Table.obj ListItem.obj Section.obj ImgNode.obj Block.obj StyNode.obj LinkNode.obj Break.obj Render.obj Button.obj CheckBox.obj Select.obj Field.obj DataPack.obj URL.obj Surf1bpp.obj Surf2bpp.obj Surf4bpp.obj Surf8bpp.obj Surf1512.obj SurfVESA.obj Form.obj Status.obj Scroll.obj HTTP.obj Decoder.obj Gif.obj Jpeg.obj Png.obj LinAlloc.obj MemBlock.obj Memory.obj EMS.obj XMS.obj
+objects = MicroWeb.obj App.obj Parser.obj Tags.obj Platform.obj Colour.obj Hercules.obj BIOSVid.obj VidModes.obj Font.obj Hangul.obj HanIME.obj Style.obj Interface.obj Menu.obj Commands.obj HelpPage.obj DOSInput.obj DOSNet.obj Page.obj Layout.obj Node.obj Text.obj Table.obj ListItem.obj Section.obj ImgNode.obj Block.obj StyNode.obj LinkNode.obj Break.obj Render.obj Button.obj CheckBox.obj Select.obj Field.obj DataPack.obj URL.obj SaveRect.obj Surf1bpp.obj Surf2bpp.obj Surf4bpp.obj Surf8bpp.obj Surf1512.obj SurfVESA.obj VESASave.obj Form.obj Status.obj Scroll.obj HTTP.obj Decoder.obj Gif.obj Jpeg.obj Png.obj LinAlloc.obj MemBlock.obj Memory.obj EMS.obj XMS.obj
 memory_model = -ml
 CC = wpp
-CFLAGS = -zq -0 -os -oh -ok -ol+ -oi+ -ob -s -bt=DOS -w2 $(memory_model) -fi=$(SRC_PATH)\Defines.h
+# Optional features to leave out, see src/Features.h (e.g. FEATURES=-dMW_FEATURE_MENU=0)
+FEATURES =
+CFLAGS = -zq -0 -os -oh -ok -ol+ -oi+ -ob -s -bt=DOS -w2 $(memory_model) -fi=$(SRC_PATH)\Defines.h $(FEATURES)
 # CFLAGS = -zq -0 -oh -ok -ot -oa -s -ei -ol+ -oi+  -bt=DOS -w2 $(memory_model) -fi=$(SRC_PATH)\Defines.h
 LD = wlink
 LNK_SCRIPT = MicroWeb.lnk
@@ -68,6 +70,15 @@ Hangul.obj: $(SRC_PATH)\Hangul.cpp
 	 $(CC) -fo=$@ $(CFLAGS) $<
 
 HanIME.obj: $(SRC_PATH)\HanIME.cpp
+	 $(CC) -fo=$@ $(CFLAGS) $<
+
+Menu.obj: $(SRC_PATH)\Menu.cpp
+	 $(CC) -fo=$@ $(CFLAGS) $<
+
+Commands.obj: $(SRC_PATH)\Commands.cpp
+	 $(CC) -fo=$@ $(CFLAGS) $<
+
+HelpPage.obj: $(SRC_PATH)\HelpPage.cpp
 	 $(CC) -fo=$@ $(CFLAGS) $<
 
 Style.obj: $(SRC_PATH)\Style.cpp
@@ -181,6 +192,9 @@ DOSInput.obj: $(SRC_PATH)\DOS\DOSInput.cpp
 DOSNet.obj: $(SRC_PATH)\DOS\DOSNet.cpp
 	 $(CC) -fo=$@ $(CFLAGS) -i=$(tcp_h_dir) -DCFG_H="tcp.cfg" $<
 
+SaveRect.obj: $(SRC_PATH)\Draw\SaveRect.cpp
+	 $(CC) -fo=$@ $(CFLAGS) $<
+
 Surf1bpp.obj: $(SRC_PATH)\Draw\Surf1bpp.cpp
 	 $(CC) -fo=$@ $(CFLAGS) $<
 
@@ -197,6 +211,9 @@ Surf1512.obj: $(SRC_PATH)\DOS\Surf1512.cpp
 	 $(CC) -fo=$@ $(CFLAGS) $<
 
 SurfVESA.obj: $(SRC_PATH)\DOS\SurfVESA.cpp
+	 $(CC) -fo=$@ $(CFLAGS) $<
+
+VESASave.obj: $(SRC_PATH)\DOS\VESASave.cpp
 	 $(CC) -fo=$@ $(CFLAGS) $<
 
 clean: .symbolic

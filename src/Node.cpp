@@ -256,6 +256,11 @@ void Node::Redraw()
 {
 	DrawContext context;
 
+	if (App::Get().ui.IsRedrawHeld(this))
+	{
+		return;
+	}
+
 	Platform::input->HideMouse();
 	App::Get().pageRenderer.GenerateDrawContext(context, this);
 	Handler().Draw(context, this);
@@ -377,5 +382,9 @@ void Node::SetStyle(const ElementStyle& style)
 Font* Node::GetStyleFont()
 {
 	const ElementStyle& style = GetStyle();
-	return Assets.GetFont(style.fontSize, style.fontStyle);
+	if (App::Get().ui.IsInterfaceNode(this))
+	{
+		return Assets.GetFont(style.fontSize, style.fontStyle);
+	}
+	return Assets.GetPageFont(style.fontSize, style.fontStyle);
 }

@@ -20,6 +20,8 @@
 #include "Nodes/Status.h"
 #include "Nodes/Button.h"
 #include "Nodes/Scroll.h"
+#include "Menu.h"
+#include "Features.h"
 
 #define MAX_TITLE_LENGTH 80
 
@@ -50,6 +52,7 @@ public:
 	Node* GetFocusedNode() { return focusedNode; }
 	Node* GetHoverNode() { return hoverNode; }
 	Node* GetRootInterfaceNode() { return rootInterfaceNode; }
+	bool IsMenuButton(Node* node) { return node == menuButtonNode; }
 	bool IsInterfaceNode(Node* node);
 	bool IsOverNode(Node* node, int x, int y);
 
@@ -58,6 +61,21 @@ public:
 	void ScrollRelative(int delta);
 	void ScrollAbsolute(int position);
 	int GetPageHeightForDimensionScaling() { return pageHeightForDimensionScaling; }
+
+	// Scroll to this position once the next page has been laid out that far (0 for none)
+	void SetPendingScroll(int position) { pendingScrollY = position; }
+
+	void RunCommand(int command);
+
+	// The menu bar and the exit prompt draw over the screen. Page loading and rendering wait
+	// while one is up, and the area they covered is drawn again when it goes
+	bool IsModal() { return menuBar.IsOpen() || confirmingExit; }
+	void BeginOverlay();
+	void MarkOverlayArea(int left, int top, int right, int bottom);
+	void EndOverlay();
+	// True while a node must not draw itself because the menu covers the screen
+	bool IsRedrawHeld(Node* node);
+	bool IsRedrawHeldPending() { return redrawHeld; }
 
 	Node* addressBarNode;
 	URL addressBarURL;
@@ -80,7 +98,19 @@ private:
 	void CycleNodes(int direction);
 
 	void ToggleStatusAndTitleBar();
+	void DrawTitle();
 
+	void BeginExitConfirm();
+	void HandleExitConfirmKey(InputButtonCode key);
+	void HandleExitConfirmClick(int x, int y);
+	int ExitPromptWidth(int length);
+	static const char exitPrompt[];
+#if MW_FEATURE_TEXT_SIZE
+	void ChangeFontSize(int offset);
+#endif
+	bool IsShowingHelp();
+
+	static void OnMenuButtonPressed(Node* node);
 	static void OnBackButtonPressed(Node* node);
 	static void OnForwardButtonPressed(Node* node);
 	static void OnAddressBarSubmit(Node* node);
@@ -98,6 +128,7 @@ private:
 
 	Node* rootInterfaceNode;
 	Node* titleNode;
+	ButtonNode::Data* menuButtonNode;
 	ButtonNode::Data* backButtonNode;
 	ButtonNode::Data* forwardButtonNode;
 	StatusBarNode::Data* statusBarNode;
@@ -106,6 +137,16 @@ private:
 	int scrollPositionX;
 	int scrollPositionY;
 	int pageHeightForDimensionScaling;
+	int pendingScrollY;
+
+	MenuBar menuBar;
+	bool confirmingExit;
+	// Status bar was hidden (F3) and is shown at the bottom just for the exit prompt
+	bool exitPromptMovedStatusBar;
+	// A node wanted to draw while the menu was open, so everything is drawn again on close
+	bool redrawHeld;
+	bool overlayPausedRenderer;
+	int overlayLeft, overlayTop, overlayRight, overlayBottom;
 
 	char titleBuffer[MAX_TITLE_LENGTH];
 };

@@ -16,6 +16,7 @@ file Hangul.obj
 file HanIME.obj
 file Style.obj 
 file Interface.obj 
+file SaveRect.obj
 file DOSInput.obj 
 file DOSNet.obj 
 file Page.obj 
@@ -81,4 +82,14 @@ begin
 	file Surf8bpp.obj 
 	file Surf1512.obj 
 	file SurfVESA.obj 
+	file VESASave.obj
+end
+
+# Overlay section for user interface code that only runs when asked for: the menu bar, the
+# commands and exit prompt, and the built in pages. Calls between these swap them in turn
+begin
+	autosection
+	file Menu.obj
+	file Commands.obj
+	file HelpPage.obj
 end

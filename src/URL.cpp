@@ -69,6 +69,13 @@ const URL& URL::GenerateFromRelative(const char* baseURL, const char* relativeUR
 		}
 	}
 
+	// Built in pages such as about:help
+	if (!strnicmp(relativeURL, "about:", 6))
+	{
+		result = relativeURL;
+		return result;
+	}
+
 	// Starting with // should be treated as an absolte URL but we will prepend with http://
 	if (strstr(relativeURL, "//") == relativeURL)
 	{

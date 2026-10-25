@@ -34,7 +34,9 @@ param(
 	[int]$Fill = 0,
 	# -Keys 다음에 창을 앞으로 가져와 SendKeys 형식으로 보낼 키 (예: '+ Rkqt'). AUTOTYPE 은 Shift 를
 	# 누른 채 칠 수 없으므로 Shift+Space, 대문자 같은 조합은 이것으로 보낸다. 캡처할 때만 쓰인다
-	[string]$Send = ''
+	[string]$Send = '',
+	# 프로필의 DOSBox-X machine 대신 쓸 값 (PowerShell 변수는 대소문자를 가리지 않아 -Machine 이 아니다) (예: VESA 모드는 'svga_s3', Hercules 는 'hercules')
+	[string]$MachineType = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,13 +46,15 @@ $outDir = Join-Path $PSScriptRoot 'out'
 New-Item -ItemType Directory -Force $outDir | Out-Null
 
 switch ($Profile) {
-	'cga'  { $machine = 'cga';     $cputype = '8086'; $cycles = 'fixed 300';  $memkb = 640;  $ems = 'false'; $xms = 'false'; $aspect = 'true'  }
-	'lx'   { $machine = 'cga';     $cputype = '8086'; $cycles = 'fixed 700';  $memkb = 640;  $ems = 'false'; $xms = 'false'; $aspect = 'false' }
-	'vga'  { $machine = 'vgaonly'; $cputype = '286';  $cycles = 'fixed 3000'; $memkb = 4096; $ems = 'true';  $xms = 'true';  $aspect = 'true'  }
-	'fast' { $machine = 'vgaonly'; $cputype = 'auto'; $cycles = 'max';        $memkb = 4096; $ems = 'true';  $xms = 'true';  $aspect = 'true'  }
+	'cga'  { $machine = 'cga';     $cputype = '8086'; $cpuCycles = 'fixed 300';  $memkb = 640;  $ems = 'false'; $xms = 'false'; $aspect = 'true'  }
+	'lx'   { $machine = 'cga';     $cputype = '8086'; $cpuCycles = 'fixed 700';  $memkb = 640;  $ems = 'false'; $xms = 'false'; $aspect = 'false' }
+	'vga'  { $machine = 'vgaonly'; $cputype = '286';  $cpuCycles = 'fixed 3000'; $memkb = 4096; $ems = 'true';  $xms = 'true';  $aspect = 'true'  }
+	'fast' { $machine = 'vgaonly'; $cputype = 'auto'; $cpuCycles = 'max';        $memkb = 4096; $ems = 'true';  $xms = 'true';  $aspect = 'true'  }
 }
 
-if ($Cycles -ne '') { $cycles = $Cycles }
+# PowerShell names ignore case, so the profile value can't share the name of the -Cycles parameter
+if ($Cycles -ne '') { $cpuCycles = $Cycles }
+if ($MachineType -ne '') { $machine = $MachineType }
 $mouse = if ($NoMouse) { 'false' } else { 'true' }
 
 $netLines = ''
@@ -88,7 +92,7 @@ captures=devtest\out
 aspect=$aspect
 [cpu]
 cputype=$cputype
-cycles=$cycles
+cycles=$cpuCycles
 [dos]
 ems=$ems
 xms=$xms

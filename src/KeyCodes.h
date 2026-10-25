@@ -52,6 +52,12 @@
 #define KEYCODE_F9 0x4300
 #define KEYCODE_F10 0x4400
 
+#define KEYCODE_ALT_F 0x2100
+#define KEYCODE_ALT_G 0x2200
+#define KEYCODE_ALT_H 0x2300
+#define KEYCODE_ALT_V 0x2f00
+#define KEYCODE_ALT_X 0x2d00
+
 // Not a BIOS key: Shift+Space or a tap of right Alt, reported by the input driver
 #define KEYCODE_HANGUL_TOGGLE 0xf200
 

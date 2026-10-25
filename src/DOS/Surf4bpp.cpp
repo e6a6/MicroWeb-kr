@@ -48,6 +48,10 @@ DrawSurface_4BPP::DrawSurface_4BPP(int inWidth, int inHeight)
 {
 	lines = new uint8_t * [height];
 	format = DrawSurface::Format_4BPP_EGA;
+#if MW_FEATURE_MENU
+	spareVideoMemory = 0;
+	hasCheckedVideoMemory = false;
+#endif
 }
 
 void DrawSurface_4BPP::HLine(DrawContext& context, int x, int y, int count, uint8_t colour)
@@ -871,3 +875,132 @@ void DrawSurface_4BPP::ScrollScreen(int top, int bottom, int width, int amount)
 	outp(GC_INDEX, GC_MODE);
 	outp(GC_DATA, 0x0);
 }
+
+#if MW_FEATURE_MENU
+
+// The size of each plane: 64K on VGA, and on EGA a quarter of the memory on the card
+unsigned int DrawSurface_4BPP::GetSpareVideoMemory()
+{
+	if (!hasCheckedVideoMemory)
+	{
+		hasCheckedVideoMemory = true;
+
+		union REGS inreg, outreg;
+		unsigned long planeSize;
+
+		inreg.w.ax = 0x1a00;
+		int86(0x10, &inreg, &outreg);
+		if (outreg.h.al == 0x1a)
+		{
+			planeSize = 0x10000ul;
+		}
+		else
+		{
+			inreg.h.ah = 0x12;
+			inreg.h.bl = 0x10;
+			int86(0x10, &inreg, &outreg);
+			if (outreg.h.bl > 3)
+			{
+				// Not an EGA BIOS answer, so assume there is nothing spare
+				return 0;
+			}
+			planeSize = (outreg.h.bl + 1) * 0x4000ul;
+		}
+
+		unsigned long used = (unsigned long)(unsigned int)height * (unsigned int)(width >> 3);
+		if (planeSize > used)
+		{
+			spareVideoMemory = (unsigned int)(planeSize - used > 0xffffu ? 0xffffu : planeSize - used);
+		}
+	}
+	return spareVideoMemory;
+}
+
+// Saved rectangles go in the video memory after the screen and are copied with write mode 1,
+// which moves all four planes of a byte through the latches at once
+bool DrawSurface_4BPP::SaveRect(int slot, int x, int y, int inWidth, int inHeight)
+{
+	if (slot < 0 || slot >= MAX_SAVED_RECTS || x < 0 || y < 0 || inWidth <= 0 || inHeight <= 0 || x + inWidth > width || y + inHeight > height)
+	{
+		return false;
+	}
+
+	SavedRect& rect = savedRects[slot];
+	rect.isSaved = false;
+
+	unsigned int spare = GetSpareVideoMemory();
+	unsigned int start = (unsigned int)height * (unsigned int)(width >> 3);
+	unsigned int offset = start;
+	for (int n = 0; n < slot; n++)
+	{
+		if (savedRects[n].isSaved)
+		{
+			offset += (unsigned int)savedRects[n].byteWidth * (unsigned int)savedRects[n].height;
+		}
+	}
+
+	int byteX = x >> 3;
+	int byteWidth = ((x + inWidth + 7) >> 3) - byteX;
+	unsigned long size = (unsigned long)(unsigned int)byteWidth * (unsigned int)inHeight;
+	if ((unsigned long)(offset - start) + size > spare)
+	{
+		return false;
+	}
+
+	rect.byteX = byteX;
+	rect.y = y;
+	rect.byteWidth = byteWidth;
+	rect.height = inHeight;
+	rect.data = nullptr;
+	rect.address = offset;
+
+	outp(GC_INDEX, GC_MODE);
+	outp(GC_DATA, 0x1);
+	outp(GC_INDEX, GC_ROTATE);
+	outp(GC_DATA, 0);
+	outp(GC_INDEX, GC_BITMASK);
+	outp(GC_DATA, 0xff);
+
+	uint8_t* dest = (uint8_t*)MK_FP(0xa000, offset);
+	for (int j = 0; j < inHeight; j++)
+	{
+		memcpy_bytes(dest, lines[y + j] + byteX, byteWidth);
+		dest += byteWidth;
+	}
+
+	outp(GC_INDEX, GC_MODE);
+	outp(GC_DATA, 0x0);
+
+	rect.isSaved = true;
+	return true;
+}
+
+void DrawSurface_4BPP::RestoreRect(int slot)
+{
+	if (slot < 0 || slot >= MAX_SAVED_RECTS || !savedRects[slot].isSaved)
+	{
+		return;
+	}
+	SavedRect& rect = savedRects[slot];
+
+	outp(GC_INDEX, GC_MODE);
+	outp(GC_DATA, 0x1);
+	outp(GC_INDEX, GC_ROTATE);
+	outp(GC_DATA, 0);
+	outp(GC_INDEX, GC_BITMASK);
+	outp(GC_DATA, 0xff);
+
+	uint8_t* src = (uint8_t*)MK_FP(0xa000, (unsigned int)rect.address);
+	for (int j = 0; j < rect.height; j++)
+	{
+		memcpy_bytes(lines[rect.y + j] + rect.byteX, src, rect.byteWidth);
+		src += rect.byteWidth;
+	}
+
+	outp(GC_INDEX, GC_MODE);
+	outp(GC_DATA, 0x0);
+
+	rect.isSaved = false;
+}
+
+#endif

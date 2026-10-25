@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <dos.h>
 #include "../Draw/Surface.h"
+#include "../Features.h"
 
 static void SetVESABank(uint16_t bank);
 #pragma aux SetVESABank = \
@@ -93,7 +94,15 @@ public:
 	virtual void DrawCursor(struct MouseCursorData* cursor, int x, int y);
 	virtual void HideCursor();
 
+#if MW_FEATURE_MENU
+	virtual bool SaveRect(int slot, int x, int y, int width, int height);
+	virtual void RestoreRect(int slot);
+#endif
+
 private:
+#if MW_FEATURE_MENU
+	void CopyVideoMemory(uint32_t dest, uint32_t src, unsigned int count);
+#endif
 	void DrawScrollWidgetPart(uint8_t* pixels, int x, int y);
 
 	VESAPtr* VESAlines;

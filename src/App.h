@@ -76,6 +76,7 @@ struct AppConfig
 	bool useSwap : 1;
 	bool useEMS : 1;
 	bool useXMS : 1;
+	bool noHome : 1;
 };
 
 class App
@@ -92,7 +93,16 @@ public:
 	void NextPage();
 
 	void StopLoad();
-	void ReloadPage();
+	// False if there is no page to reload
+	bool ReloadPage();
+
+	// Opens HOME.HTM from the current directory or next to MICROWEB.EXE
+	bool OpenHomePage(bool reportMissing);
+	// Opens about:help, or goes back to the page it was opened from
+	void ToggleHelp();
+	bool IsLoadingNewPage() { return requestedNewPage; }
+	// Shown in the status bar once the page being loaded has finished
+	void SetLoadDoneMessage(const char* message) { loadDoneMessage = message; }
 
 	void BeginFileDownload(const char* savePath);
 	void CancelFileDownload();
@@ -116,6 +126,8 @@ private:
 	void RequestNewPage(HTTPRequest::RequestType requestType, const char* url, HTTPOptions* options = NULL);
 
 	void ShowNoHTTPSPage();
+	void ShowInternalPage(const char* url);
+	void ShowLoadDoneMessage();
 	void ShowDownloadDialogPage();
 	void ShowDownloadProgressPage(const char* savePath);
 	void ShowDownloadEndedPage(const char* message);
@@ -126,6 +138,11 @@ private:
 
 	char pageHistoryBuffer[MAX_PAGE_HISTORY_BUFFER_SIZE];
 	char* pageHistoryPtr;
+
+	const char* exePath;
+	const char* loadDoneMessage;
+	// Scroll position of the page help was opened from, restored on the way back
+	int helpReturnScrollY;
 
 	static App* app;
 

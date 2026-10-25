@@ -18,6 +18,16 @@ public:
 	virtual void InvertRect(DrawContext& context, int x, int y, int width, int height);
 	virtual void VerticalScrollBar(DrawContext& context, int x, int y, int height, int position, int size);
 	virtual void ScrollScreen(int top, int bottom, int width, int amount);
+#if MW_FEATURE_MENU
+	virtual bool SaveRect(int slot, int x, int y, int width, int height);
+	virtual void RestoreRect(int slot);
+
+private:
+	// Bytes in each plane after the visible screen, used to hold saved rectangles
+	unsigned int GetSpareVideoMemory();
+	unsigned int spareVideoMemory;
+	bool hasCheckedVideoMemory;
+#endif
 };
 
 #endif

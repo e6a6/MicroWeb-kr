@@ -26,6 +26,17 @@ void ButtonNode::Draw(DrawContext& context, Node* node)
 		context.surface->VLine(context, node->anchor.x + node->size.x - 1, node->anchor.y + 1, node->size.y - 2, buttonOutlineColour);
 		context.surface->DrawString(context, font, data->buttonText, node->anchor.x + 8, node->anchor.y + 2, textColour, node->GetStyle().fontStyle);
 
+		if (App::Get().ui.IsMenuButton(node))
+		{
+			// Three line menu icon spread over the height of the label
+			int gap = font->glyphHeight / 4;
+			int top = node->anchor.y + 2 + gap;
+			for (int n = 0; n < 3; n++)
+			{
+				context.surface->HLine(context, node->anchor.x + 5, top + n * gap, node->size.x - 10, textColour);
+			}
+		}
+
 		if (App::Get().ui.GetFocusedNode() == node)
 		{
 			context.surface->HLine(context, node->anchor.x + 1, node->anchor.y + 1, node->size.x - 2, buttonOutlineColour);

@@ -80,6 +80,7 @@ public:
 	void MarkScreenRegionDirty(int left, int top, int right, int bottom);
 
 	void SetPaused(bool paused) { isPaused = paused; }
+	bool IsPaused() { return isPaused; }
 
 private:
 	bool IsInRenderQueue(Node* node);

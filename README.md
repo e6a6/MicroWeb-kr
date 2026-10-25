@@ -22,11 +22,14 @@ To run you will need:
 ## Keyboard shortcuts
 | Key				           | Shortcut                                                                    |
 |-------------------|-----------------------------------------------------------------------------|
-| Escape            | Exit                                                                        |
+| Escape / Alt+X    | Exit (press again or Y to confirm; Escape closes the help page)             |
+| F1                | Show help (keys and command line options), press again to go back           |
+| F10 / Alt+F,G,V,H | Open the menu bar (File, Go, View, Help), also by clicking the title bar or the menu button |
 | F2                | Invert screen colours in monochrome modes (useful for old LCD displays)     |
 | F3                | Toggle title bar / status bar visibility                                    |
 | F5                | Reload page                                                                 |
 | F6 / Ctrl+L       | Focus address bar                                                           |
+| F7 / F8 or - / +  | Smaller / larger page text                                                  |
 | Tab / Shift+Tab   | Cycle through selectable page elements                                      |
 | Enter             | Follow link / press button                                                  |
 | Cursor up/down    | Scroll page                                                                 |
@@ -57,6 +60,7 @@ You can use a URL as an argument to load a specific page on startup. This can al
 
 | Option    | Effect
 |-----------|-------
+| -nohome   | Start with an empty page instead of HOME.HTM
 | -invert   | Start monochrome modes with inverted screen colours (useful for some LCD monitors)
 | -noems    | Disable EMS memory usage
 | -noxms    | Disable XMS memory usage
@@ -64,6 +68,8 @@ You can use a URL as an argument to load a specific page on startup. This can al
 | -useswap  | Experimental disk swapping mode to increase available memory
 | -video=#  | Skip the video mode selection menu and choose a mode ahead of time, e.g. -video=a
  
+Without a URL, MicroWeb opens HOME.HTM from the current directory or the directory of MICROWEB.EXE. Edit it to make your own start page.
+
 For example `MICROWEB -noems http://68k.news` will load the 68k.news website on startup but disable the EMS routines
 
 ## HTTPS limitations

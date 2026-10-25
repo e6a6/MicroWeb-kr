@@ -443,7 +443,7 @@ void DrawSurface_8BPP_VESA::InvertRect(DrawContext& context, int x, int y, int w
 		while (count--)
 		{	
 			uint8_t* ptr = VRAMptr.Get();
-			*ptr ^= 0xff;
+			*ptr = INVERT_RGB666(*ptr);
 			++VRAMptr;
 		}
 

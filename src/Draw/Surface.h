@@ -2,9 +2,13 @@
 #define _SURFACE_H_
 
 #include "../Font.h"
+#include "../Features.h"
 struct Font;
 struct Image;
 class DrawSurface;
+
+// Screen rectangles that SaveRect can hold at once (the menu bar and its drop down)
+#define MAX_SAVED_RECTS 2
 
 struct DrawContext
 {
@@ -49,7 +53,7 @@ public:
 		Format_8BPP_VESA
 	};
 
-	DrawSurface(int inWidth, int inHeight) : width(inWidth), height(inHeight) {}
+	DrawSurface(int inWidth, int inHeight);
 	virtual void Clear() = 0;
 	virtual void HLine(DrawContext& context, int x, int y, int count, uint8_t colour) = 0;
 	virtual void VLine(DrawContext& context, int x, int y, int count, uint8_t colour) = 0;
@@ -62,6 +66,33 @@ public:
 
 	virtual void DrawCursor(struct MouseCursorData* cursor, int x, int y) {}
 	virtual void HideCursor() {}
+
+	// Save-under for pop ups such as the menu bar: copies a screen rectangle away so it can be
+	// put back without redrawing what was under it. Returns false when this format can't or
+	// there is no room, in which case the caller has to redraw the area itself. The mouse
+	// cursor must be hidden around these
+	virtual bool SaveRect(int slot, int x, int y, int width, int height);
+	virtual void RestoreRect(int slot);
+	virtual void FreeSavedRects();
+
+protected:
+#if MW_FEATURE_MENU
+	// Byte span of a pixel span in a line of a packed format, or false for other formats
+	bool GetByteSpan(int x, int width, int& byteX, int& byteWidth);
+#endif
+
+	struct SavedRect
+	{
+		int byteX, y, byteWidth, height;
+		// Main memory copy, or null when the surface keeps it elsewhere (spare video memory)
+		uint8_t* data;
+		// Where the surface keeps it when data is null
+		uint32_t address;
+		bool isSaved;
+	};
+	SavedRect savedRects[MAX_SAVED_RECTS];
+
+public:
 
 	uint8_t** lines;
 	int width, height;

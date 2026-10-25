@@ -31,7 +31,7 @@
 #include "Hangul.h"
 #include "HanIME.h"
 
-AppInterface::AppInterface(App& inApp) : app(inApp)
+AppInterface::AppInterface(App& inApp) : app(inApp), menuBar(*this)
 {
 	oldMouseX = -1;
 	oldMouseY = -1;
@@ -45,6 +45,14 @@ AppInterface::AppInterface(App& inApp) : app(inApp)
 	focusedNode = nullptr;
 	jumpTagName = nullptr;
 	jumpNode = nullptr;
+	pendingScrollY = 0;
+	menuButtonNode = nullptr;
+
+	confirmingExit = false;
+	exitPromptMovedStatusBar = false;
+	redrawHeld = false;
+	overlayPausedRenderer = false;
+	overlayLeft = overlayTop = overlayRight = overlayBottom = 0;
 }
 
 void AppInterface::Init()
@@ -86,6 +94,41 @@ void AppInterface::Update()
 	int buttons, mouseX, mouseY;
 	Platform::input->GetMouseStatus(buttons, mouseX, mouseY);
 
+	if (IsModal())
+	{
+		// Only the menu or the exit prompt take input until they are closed
+		int clickX, clickY;
+		if (Platform::input->GetMouseButtonPress(clickX, clickY))
+		{
+			if (menuBar.IsOpen())
+			{
+				menuBar.HandleClick(clickX, clickY);
+			}
+			else
+			{
+				HandleExitConfirmClick(clickX, clickY);
+			}
+		}
+		Platform::input->GetMouseButtonRelease(clickX, clickY);
+		oldMouseX = mouseX;
+		oldMouseY = mouseY;
+		oldButtons = buttons;
+
+		InputButtonCode modalKey;
+		while (IsModal() && (modalKey = Platform::input->GetKeyPress()))
+		{
+			if (menuBar.IsOpen())
+			{
+				menuBar.HandleKey(modalKey);
+			}
+			else
+			{
+				HandleExitConfirmKey(modalKey);
+			}
+		}
+		return;
+	}
+
 	Node* oldHoverNode = hoverNode;
 
 	if (hoverNode && !IsOverNode(hoverNode, mouseX, mouseY))
@@ -101,6 +144,15 @@ void AppInterface::Update()
 
 	if (Platform::input->GetMouseButtonPress(clickX, clickY))
 	{
+#if MW_FEATURE_MENU
+		if (titleNode->anchor.y >= 0 && clickY < titleNode->anchor.y + titleNode->size.y)
+		{
+			// The title bar opens the menu bar drawn in its place
+			menuBar.OpenAt(clickX);
+			return;
+		}
+#endif
+
 		hoverNode = PickNode(clickX, clickY);
 		HandleClick(mouseX, mouseY);
 	}
@@ -192,8 +244,20 @@ void AppInterface::Update()
 	InputButtonCode keyPress;
 	int scrollDelta = 0;
 
-	while (keyPress = Platform::input->GetKeyPress())
+	while (!IsModal() && (keyPress = Platform::input->GetKeyPress()))
 	{
+		// Menu keys come before the focused node so they also work in the address bar
+		if (keyPress == KEYCODE_F10)
+		{
+			menuBar.Open(0);
+			continue;
+		}
+		if (MenuBar::MenuForAltKey(keyPress) >= 0)
+		{
+			menuBar.Open(MenuBar::MenuForAltKey(keyPress));
+			continue;
+		}
+
 		if (focusedNode && focusedNode->Handler().HandleEvent(focusedNode, Event(app, Event::KeyPress, keyPress)))
 		{
 			continue;
@@ -205,7 +269,29 @@ void AppInterface::Update()
 //			HandleClick();
 //			break;
 		case KEYCODE_ESCAPE:
-			app.Close();
+			if (IsShowingHelp())
+			{
+				RunCommand(Command_Help);
+			}
+			else
+			{
+				BeginExitConfirm();
+			}
+			break;
+		case KEYCODE_ALT_X:
+			BeginExitConfirm();
+			break;
+		case KEYCODE_F1:
+			RunCommand(Command_Help);
+			break;
+		case KEYCODE_F7:
+		case '-':
+			RunCommand(Command_FontSmaller);
+			break;
+		case KEYCODE_F8:
+		case '+':
+		case '=':
+			RunCommand(Command_FontLarger);
 			break;
 		case KEYCODE_ARROW_UP:
 			scrollDelta -= 8;
@@ -232,13 +318,7 @@ void AppInterface::Update()
 			ScrollAbsolute(0);
 			break;
 		case KEYCODE_END:
-			{
-				int end = app.pageRenderer.GetVisiblePageHeight() - windowRect.height;
-				if (end > 0)
-				{
-					ScrollAbsolute(end);
-				}
-			}
+			RunCommand(Command_PageEnd);
 			break;
 		case KEYCODE_BACKSPACE:
 			app.PreviousPage();
@@ -271,11 +351,7 @@ void AppInterface::Update()
 			break;
 
 		case 'm':
-		{
-			char tempMessage[100];
-			MemoryManager::GenerateMemoryReport(tempMessage);
-			SetStatusMessage(tempMessage, StatusBarNode::GeneralStatus);
-		}
+			RunCommand(Command_MemoryInfo);
 			break;
 
 		case 'k':
@@ -323,6 +399,17 @@ void AppInterface::Update()
 	if (scrollDelta)
 	{
 		ScrollRelative(scrollDelta);
+	}
+
+	if (pendingScrollY && !app.IsLoadingNewPage())
+	{
+		int visibleHeight = app.pageRenderer.GetVisiblePageHeight();
+		if (app.page.layout.IsFinished() || pendingScrollY + windowRect.height <= visibleHeight)
+		{
+			int end = visibleHeight - windowRect.height;
+			ScrollAbsolute(pendingScrollY < end ? pendingScrollY : (end > 0 ? end : 0));
+			pendingScrollY = 0;
+		}
 	}
 
 	if (jumpNode)
@@ -479,10 +566,23 @@ void AppInterface::GenerateInterfaceNodes()
 		rootInterfaceNode->AddChild(titleNode);
 	}
 
+	int toolbarX = 1;
+
+#if MW_FEATURE_MENU
+	// A space gives the button its width; ButtonNode draws the three line menu icon over it
+	menuButtonNode = ButtonNode::Construct(allocator, " ", OnMenuButtonPressed);
+	menuButtonNode->styleHandle = rootInterfaceNode->styleHandle;
+	menuButtonNode->size = ButtonNode::CalculateSize(menuButtonNode);
+	menuButtonNode->anchor.x = toolbarX;
+	menuButtonNode->anchor.y = titleNode->size.y;
+	rootInterfaceNode->AddChild(menuButtonNode);
+	toolbarX += menuButtonNode->size.x + 2;
+#endif
+
 	backButtonNode = ButtonNode::Construct(allocator, " < ", OnBackButtonPressed);
 	backButtonNode->styleHandle = rootInterfaceNode->styleHandle;
 	backButtonNode->size = ButtonNode::CalculateSize(backButtonNode);
-	backButtonNode->anchor.x = 1;
+	backButtonNode->anchor.x = toolbarX;
 	backButtonNode->anchor.y = titleNode->size.y;
 	rootInterfaceNode->AddChild(backButtonNode);
 
@@ -561,6 +661,16 @@ void AppInterface::SetTitle(const char* title)
 		titleNode->anchor.x = 0;
 	}
 
+	DrawTitle();
+}
+
+void AppInterface::DrawTitle()
+{
+	if (IsRedrawHeld(titleNode))
+	{
+		return;
+	}
+
 	DrawContext context(Platform::video->drawSurface, 0, 0, Platform::video->screenWidth, Platform::video->screenHeight);
 	Platform::input->HideMouse();
 	uint8_t fillColour = Platform::video->colourScheme.pageColour;
@@ -596,6 +706,11 @@ bool AppInterface::FocusNode(Node* node)
 	}
 
 	return true;
+}
+
+void AppInterface::OnMenuButtonPressed(Node* node)
+{
+	App::Get().ui.menuBar.Open(0);
 }
 
 void AppInterface::OnBackButtonPressed(Node* node)
@@ -750,6 +865,10 @@ void AppInterface::ToggleStatusAndTitleBar()
 	titleNode->anchor.y -= upperShift;
 	windowRect.y -= upperShift;
 	windowRect.height += upperShift;
+	if (menuButtonNode)
+	{
+		menuButtonNode->anchor.y -= upperShift;
+	}
 	backButtonNode->anchor.y -= upperShift;
 	forwardButtonNode->anchor.y -= upperShift;
 	addressBarNode->anchor.y -= upperShift;
@@ -764,5 +883,97 @@ void AppInterface::ToggleStatusAndTitleBar()
 	context.surface->FillRect(context, 0, 0, Platform::video->screenWidth, Platform::video->screenHeight, Platform::video->colourScheme.pageColour);
 	DrawInterfaceNodes(context);
 	app.pageRenderer.RefreshAll();
+	Platform::input->ShowMouse();
+}
+
+void AppInterface::BeginOverlay()
+{
+	redrawHeld = false;
+	overlayLeft = Platform::video->screenWidth;
+	overlayTop = Platform::video->screenHeight;
+	overlayRight = 0;
+	overlayBottom = 0;
+
+	overlayPausedRenderer = !app.pageRenderer.IsPaused();
+	app.pageRenderer.SetPaused(true);
+}
+
+void AppInterface::MarkOverlayArea(int left, int top, int right, int bottom)
+{
+	if (left < overlayLeft)
+		overlayLeft = left;
+	if (top < overlayTop)
+		overlayTop = top;
+	if (right > overlayRight)
+		overlayRight = right;
+	if (bottom > overlayBottom)
+		overlayBottom = bottom;
+}
+
+bool AppInterface::IsRedrawHeld(Node* node)
+{
+	if (menuBar.IsOpen() && node != statusBarNode)
+	{
+		redrawHeld = true;
+		return true;
+	}
+	return false;
+}
+
+void AppInterface::EndOverlay()
+{
+	if (overlayPausedRenderer)
+	{
+		app.pageRenderer.SetPaused(false);
+		overlayPausedRenderer = false;
+	}
+
+	DrawContext context(Platform::video->drawSurface, 0, 0, Platform::video->screenWidth, Platform::video->screenHeight);
+
+	if (redrawHeld)
+	{
+		// Something changed under the menu, so draw the whole screen again
+		redrawHeld = false;
+		DrawInterfaceNodes(context);
+		app.pageRenderer.RefreshAll();
+		return;
+	}
+
+	if (overlayRight <= overlayLeft)
+	{
+		return;
+	}
+
+	Platform::input->HideMouse();
+
+	if (overlayTop < windowRect.y)
+	{
+		context.surface->FillRect(context, 0, 0, Platform::video->screenWidth, windowRect.y - 1, Platform::video->colourScheme.pageColour);
+		DrawTitle();
+		if (menuButtonNode)
+		{
+			menuButtonNode->Redraw();
+		}
+		backButtonNode->Redraw();
+		forwardButtonNode->Redraw();
+		addressBarNode->Redraw();
+		context.surface->HLine(context, 0, windowRect.y - 1, Platform::video->screenWidth, Platform::video->colourScheme.textColour);
+	}
+
+	if (overlayBottom > windowRect.y)
+	{
+		app.pageRenderer.MarkScreenRegionDirty(overlayLeft, overlayTop, overlayRight, overlayBottom);
+	}
+
+	if (overlayRight > windowRect.x + windowRect.width)
+	{
+		scrollBarNode->Redraw();
+	}
+
+	if (overlayBottom > statusBarNode->anchor.y)
+	{
+		statusBarNode->Redraw();
+	}
+
 	Platform::input->ShowMouse();
 }
