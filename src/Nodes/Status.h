@@ -19,7 +19,7 @@ public:
 	class Data : public Node
 	{
 	public:
-		Data() : Node(Node::StatusBar) {}
+		Data() : Node(Node::StatusBar), indicatorWidth(0) {}
 
 		struct Message
 		{
@@ -37,6 +37,9 @@ public:
 			char message[STATUS_MESSAGE_BUFFER_SIZE];
 		};
 		Message messages[NumStatusTypes];
+
+		// Width of the input mode box at the right end, lined up with the scroll bar
+		int indicatorWidth;
 	};
 
 	static StatusBarNode::Data* Construct(Allocator& allocator);

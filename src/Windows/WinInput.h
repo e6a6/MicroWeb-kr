@@ -33,6 +33,7 @@ public:
 
 	void RefreshCursor();
 	virtual InputButtonCode GetKeyPress();
+	virtual bool IsCapsLockOn();
 
 	void QueueCharPress(char code);
 	void QueueKeyPress(WPARAM code);

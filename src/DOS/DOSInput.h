@@ -34,6 +34,7 @@ public:
 
 	virtual InputButtonCode GetKeyPress();
 	virtual bool HasInputPending();
+	virtual bool IsCapsLockOn();
 
 private:
 	MouseCursor::Type currentCursor;
@@ -44,6 +45,10 @@ private:
 
 	int queuedPressX, queuedPressY;
 	int lastMouseX, lastMouseY;
+
+	// For spotting a tap of right Alt on its own
+	bool rightAltDown;
+	bool rightAltUsed;
 };
 
 #endif

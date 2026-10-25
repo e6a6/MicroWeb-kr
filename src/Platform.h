@@ -99,6 +99,7 @@ public:
 
 	virtual InputButtonCode GetKeyPress() { return 0; }
 	virtual bool HasInputPending() { return false; }
+	virtual bool IsCapsLockOn() { return false; }
 };
 
 class Platform

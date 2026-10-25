@@ -161,6 +161,8 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 	switch (event.type)
 	{
 	case Event::Focus:
+		composer.Reset();
+		composeLength = 0;
 		shiftPosition = 0;
 		ShiftIntoView(node);
 
@@ -181,6 +183,7 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 		DrawHighlight(node, Platform::video->colourScheme.textColour);
 		return true;
 	case Event::Unfocus:
+		CommitComposition(node);
 		pickedPosition = -1;
 		if (shiftPosition > 0)
 		{
@@ -210,6 +213,7 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 		}
 		else
 		{
+			CommitComposition(node);
 			ClearSelection(node);
 			MoveCursorPosition(node, pickedPosition);
 		}
@@ -217,6 +221,7 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 	case Event::MouseDrag:
 		if(pickedPosition != -1)
 		{
+			CommitComposition(node);
 			int releasedPickPosition = PickPosition(node, event.x, event.y);
 			if (pickedPosition != releasedPickPosition)
 			{
@@ -247,6 +252,12 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 		break;
 	case Event::KeyPress:
 		pickedPosition = -1;
+		if (HangulInput::IsHangulMode() && !data->isPassword && HandleHangulKey(node, event.key))
+		{
+			return true;
+		}
+		CommitComposition(node);
+
 		if (event.key >= 32 && event.key < 128)
 		{
 			if (selectionLength > 0)
@@ -254,9 +265,9 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 				DeleteSelectionContents(node);
 			}
 
-			if (cursorPosition < data->bufferSize)
+			int len = (int)strlen(data->buffer);
+			if (len + 1 < data->bufferSize)
 			{
-				int len = (int)strlen(data->buffer);
 				for (int n = len; n >= cursorPosition; n--)
 				{
 					data->buffer[n + 1] = data->buffer[n];
@@ -410,14 +421,26 @@ void TextFieldNode::DrawCursor(DrawContext& context, Node* node)
 
 	x += GetBufferPixelWidth(node, shiftPosition, cursorPosition);
 
-	if (x >= node->anchor.x + node->size.x - 1)
+	int right = node->anchor.x + node->size.x - 1;
+	if (x >= right)
 	{
 		return;
 	}
 
 	int y = node->anchor.y + 2;
 
-	context.surface->InvertRect(context, x, y, 1, height);
+	// The syllable being composed is shown inverted in place of the cursor
+	int width = 1;
+	if (composeLength > 0)
+	{
+		width = GetBufferPixelWidth(node, cursorPosition, cursorPosition + composeLength);
+		if (x + width > right - 1)
+		{
+			width = right - 1 - x;
+		}
+	}
+
+	context.surface->InvertRect(context, x, y, width, height);
 }
 
 void TextFieldNode::MoveCursorPosition(Node* node, int newPosition)
@@ -492,13 +515,14 @@ void TextFieldNode::ShiftIntoView(Node* node)
 	}
 	else
 	{
-		int cursorPixelPosition = GetBufferPixelWidth(node, shiftPosition, cursorPosition);
+		int cursorEnd = cursorPosition + composeLength;
+		int cursorPixelPosition = GetBufferPixelWidth(node, shiftPosition, cursorEnd);
 
-		while (cursorPixelPosition > node->size.x - 4)
+		while (cursorPixelPosition > node->size.x - 4 && shiftPosition < cursorPosition)
 		{
 			needsRedraw = true;
 			shiftPosition += Hangul::CharLength(data->buffer + shiftPosition);
-			cursorPixelPosition = GetBufferPixelWidth(node, shiftPosition, cursorPosition);
+			cursorPixelPosition = GetBufferPixelWidth(node, shiftPosition, cursorEnd);
 		}
 	}
 
@@ -561,4 +585,89 @@ int TextFieldNode::PickPosition(Node* node, int x, int y)
 	}
 
 	return result;
+}
+
+bool TextFieldNode::HandleHangulKey(Node* node, InputButtonCode key)
+{
+	TextFieldNode::Data* data = static_cast<TextFieldNode::Data*>(node);
+
+	if (key == KEYCODE_BACKSPACE)
+	{
+		// While composing, backspace takes off one jamo at a time
+		if (!composer.Backspace())
+		{
+			return false;
+		}
+		UpdateComposition(node, NULL, 0);
+		return true;
+	}
+
+	// Like other Hangul input methods, only Shift picks the doubled jamo so undo Caps Lock
+	if (((key >= 'a' && key <= 'z') || (key >= 'A' && key <= 'Z')) && Platform::input->IsCapsLockOn())
+	{
+		key ^= 0x20;
+	}
+
+	HangulInput previous = composer;
+	char commit[4];
+	int commitLength;
+
+	if (!composer.AddKey(key, commit, commitLength))
+	{
+		return false;
+	}
+
+	if (selectionLength > 0)
+	{
+		DeleteSelectionContents(node);
+	}
+
+	char composing[4];
+	int newLength = composer.Encode(composing);
+	int len = (int)strlen(data->buffer);
+	if (len - composeLength + commitLength + newLength >= data->bufferSize)
+	{
+		// No room, so drop the key
+		composer = previous;
+		return true;
+	}
+
+	UpdateComposition(node, commit, commitLength);
+	return true;
+}
+
+void TextFieldNode::UpdateComposition(Node* node, const char* commit, int commitLength)
+{
+	TextFieldNode::Data* data = static_cast<TextFieldNode::Data*>(node);
+	char composing[4];
+	int newLength = composer.Encode(composing);
+	int start = cursorPosition;
+	char* tail = data->buffer + start + composeLength;
+
+	memmove(data->buffer + start + commitLength + newLength, tail, strlen(tail) + 1);
+	if (commitLength > 0)
+	{
+		memcpy(data->buffer + start, commit, commitLength);
+	}
+	memcpy(data->buffer + start + commitLength, composing, newLength);
+
+	cursorPosition = start + commitLength;
+	composeLength = newLength;
+
+	// Clears from the old cursor onwards so the old cursor or composition block goes too
+	RedrawModified(node, start);
+	ShiftIntoView(node);
+}
+
+void TextFieldNode::CommitComposition(Node* node)
+{
+	if (composeLength > 0)
+	{
+		int start = cursorPosition;
+		composer.Reset();
+		cursorPosition += composeLength;
+		composeLength = 0;
+		RedrawModified(node, start);
+		ShiftIntoView(node);
+	}
 }

@@ -29,6 +29,7 @@
 #include "Event.h"
 #include "Memory/Memory.h"
 #include "Hangul.h"
+#include "HanIME.h"
 
 AppInterface::AppInterface(App& inApp) : app(inApp)
 {
@@ -256,6 +257,10 @@ void AppInterface::Update()
 			break;
 		case KEYCODE_F3:
 			ToggleStatusAndTitleBar();
+			break;
+		case KEYCODE_HANGUL_TOGGLE:
+			HangulInput::ToggleMode();
+			statusBarNode->Redraw();
 			break;
 
 		case KEYCODE_TAB:
@@ -514,6 +519,8 @@ void AppInterface::GenerateInterfaceNodes()
 	scrollBarNode->size.y = Platform::video->screenHeight - scrollBarNode->anchor.y - statusBarNode->size.y;
 	scrollBarNode->anchor.x = Platform::video->screenWidth - scrollBarNode->size.x;
 	rootInterfaceNode->AddChild(scrollBarNode);
+
+	statusBarNode->indicatorWidth = scrollBarNode->size.x;
 
 	windowRect.x = 0;
 	windowRect.y = backButtonNode->anchor.y + backButtonNode->size.y + 2;

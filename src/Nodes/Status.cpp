@@ -4,6 +4,8 @@
 #include "../App.h"
 #include "../Interface.h"
 #include "../Draw/Surface.h"
+#include "../Hangul.h"
+#include "../HanIME.h"
 
 StatusBarNode::Data* StatusBarNode::Construct(Allocator& allocator)
 {
@@ -20,8 +22,30 @@ void StatusBarNode::Draw(DrawContext& context, Node* node)
 	context.surface->HLine(context, node->anchor.x, node->anchor.y, node->size.x, textColour);
 	context.surface->FillRect(context, node->anchor.x, node->anchor.y + 1, node->size.x, node->size.y - 1, clearColour);
 
+	DrawContext messageContext = context;
+
+	if (Hangul::config.enabled && data->indicatorWidth > 0)
+	{
+		// Input mode at the right end, Hangul or English, centred in a box under the scroll bar
+		char indicator[4];
+		if (!HangulInput::IsHangulMode() || !Hangul::EncodeUnicode(0xd55c, indicator))
+		{
+			strcpy(indicator, "A");
+		}
+		int lineX = node->anchor.x + node->size.x - data->indicatorWidth;
+		int boxWidth = data->indicatorWidth - 1;
+		int x = lineX + 1 + (boxWidth - font->CalculateWidth(indicator, node->GetStyle().fontStyle)) / 2;
+		if (x < lineX + 1)
+		{
+			x = lineX + 1;
+		}
+		context.surface->VLine(context, lineX, node->anchor.y + 1, node->size.y - 1, textColour);
+		context.surface->DrawString(context, font, indicator, x, node->anchor.y + 1, textColour, node->GetStyle().fontStyle);
+		messageContext.clipRight = lineX - 1;
+	}
+
 	const char* message = data->messages[1].HasMessage() ? data->messages[1].message : data->messages[0].message;
-	context.surface->DrawString(context, font, message, node->anchor.x + 1, node->anchor.y + 1, textColour, node->GetStyle().fontStyle);
+	messageContext.surface->DrawString(messageContext, font, message, node->anchor.x + 1, node->anchor.y + 1, textColour, node->GetStyle().fontStyle);
 }
 
 void StatusBarNode::SetStatus(Node* node, const char* message, StatusType type)

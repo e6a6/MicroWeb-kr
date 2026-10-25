@@ -2,6 +2,7 @@
 #define _FIELD_H_
 
 #include "../Node.h"
+#include "../HanIME.h"
 
 #define DEFAULT_TEXT_FIELD_BUFFER_SIZE 80
 
@@ -13,7 +14,8 @@ public:
 		cursorPosition(0),
 		selectionStartPosition(0),
 		selectionLength(0),
-		pickedPosition(0)
+		pickedPosition(0),
+		composeLength(0)
 	{
 
 	}
@@ -44,6 +46,10 @@ private:
 	int selectionLength;
 	int pickedPosition;
 
+	// The syllable being composed sits in the buffer at cursorPosition
+	HangulInput composer;
+	int composeLength;
+
 	void ShiftIntoView(Node* node);
 	void DrawCursor(DrawContext& context, Node* node);
 	void DrawSelection(DrawContext& context, Node* node);
@@ -55,6 +61,9 @@ private:
 	int PickPosition(Node* node, int x, int y);
 	void DrawPasswordString(DrawContext& context, Font* font, const char* str, int x, int y, uint8_t colour);
 	void DrawHighlight(Node* node, uint8_t colour);
+	bool HandleHangulKey(Node* node, InputButtonCode key);
+	void UpdateComposition(Node* node, const char* commit, int commitLength);
+	void CommitComposition(Node* node);
 };
 
 #endif

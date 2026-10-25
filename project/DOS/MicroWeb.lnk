@@ -13,6 +13,7 @@ file Colour.obj
 file VidModes.obj 
 file Font.obj 
 file Hangul.obj
+file HanIME.obj
 file Style.obj 
 file Interface.obj 
 file DOSInput.obj 

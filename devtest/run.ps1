@@ -31,7 +31,10 @@ param(
 	# 화면 캡처에서 마우스 커서가 글자를 가리지 않도록 마우스 드라이버를 끈다
 	[switch]$NoMouse,
 	# 0이 아니면 실행 전에 빈 기본 메모리를 이 시드의 무작위 값으로 채운다 (실기처럼 쓰레기 값이 남은 상태)
-	[int]$Fill = 0
+	[int]$Fill = 0,
+	# -Keys 다음에 창을 앞으로 가져와 SendKeys 형식으로 보낼 키 (예: '+ Rkqt'). AUTOTYPE 은 Shift 를
+	# 누른 채 칠 수 없으므로 Shift+Space, 대문자 같은 조합은 이것으로 보낸다. 캡처할 때만 쓰인다
+	[string]$Send = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -135,6 +138,20 @@ public static class MwWin {
 	$proc.Refresh()
 	if ($proc.HasExited) { throw 'DOSBox-X closed before the screenshot' }
 	$h = $proc.MainWindowHandle
+	if ($Send -ne '') {
+		# Shifted keys need real key events, so these go to the window in front one at a time
+		Add-Type -AssemblyName System.Windows.Forms
+		$previous = [MwWin]::GetForegroundWindow()
+		[MwWin]::SetForegroundWindow($h) | Out-Null
+		Start-Sleep -Milliseconds 500
+		foreach ($token in [regex]::Matches($Send, '\{[^}]+\}|[+^%]?.')) {
+			[System.Windows.Forms.SendKeys]::SendWait($token.Value)
+			Start-Sleep -Milliseconds 300
+		}
+		# DOSBox-X can stop updating the screen once it loses focus, so let it catch up first
+		Start-Sleep -Seconds 2
+		[MwWin]::SetForegroundWindow($previous) | Out-Null
+	}
 	# PrintWindow draws the window itself, so other windows on top never end up in the picture
 	$wr = New-Object MwWin+RECT
 	[MwWin]::GetWindowRect($h, [ref]$wr) | Out-Null

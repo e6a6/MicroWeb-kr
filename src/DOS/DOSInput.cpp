@@ -38,6 +38,8 @@ void DOSInputDriver::Init()
 	useMouseDriverCursor = Platform::video->GetVideoModeInfo()->useMouseDriverCursor;
 	queuedPressX = -1;
 	queuedPressY = -1;
+	rightAltDown = false;
+	rightAltUsed = false;
 
 	// Set Horizontal Range
 	int horizontalRange = Platform::video->screenWidth;
@@ -218,8 +220,31 @@ void DOSInputDriver::GetMouseStatus(int& buttons, int& x, int& y)
 	}
 }
 
+// BIOS keyboard flags: shift state, and the enhanced keyboard flags with right Alt
+#define BIOS_SHIFT_FLAGS (*(volatile uint8_t far*)MK_FP(0x40, 0x17))
+#define BIOS_KEYBOARD_FLAGS3 (*(volatile uint8_t far*)MK_FP(0x40, 0x96))
+#define SHIFT_FLAGS_SHIFT 0x03
+#define SHIFT_FLAGS_CAPS_LOCK 0x40
+#define FLAGS3_RIGHT_ALT 0x08
+
 InputButtonCode DOSInputDriver::GetKeyPress() 
 {
+	// Right Alt is the Hangul/English key on Korean 101 key keyboards. It doesn't make a
+	// key code so watch for it going down and up with nothing typed in between
+	bool rightAlt = (BIOS_KEYBOARD_FLAGS3 & FLAGS3_RIGHT_ALT) != 0;
+	if (rightAlt != rightAltDown)
+	{
+		rightAltDown = rightAlt;
+		if (rightAlt)
+		{
+			rightAltUsed = false;
+		}
+		else if (!rightAltUsed)
+		{
+			return KEYCODE_HANGUL_TOGGLE;
+		}
+	}
+
 	if (kbhit())
 	{
 		InputButtonCode keyPress = getch();
@@ -227,10 +252,21 @@ InputButtonCode DOSInputDriver::GetKeyPress()
 		{
 			keyPress = getch() << 8;
 		}
+		rightAltUsed = true;
+
+		if (keyPress == ' ' && (BIOS_SHIFT_FLAGS & SHIFT_FLAGS_SHIFT))
+		{
+			return KEYCODE_HANGUL_TOGGLE;
+		}
 		return keyPress;
 	}
 
 	return 0;
+}
+
+bool DOSInputDriver::IsCapsLockOn()
+{
+	return (BIOS_SHIFT_FLAGS & SHIFT_FLAGS_CAPS_LOCK) != 0;
 }
 
 bool DOSInputDriver::HasInputPending()

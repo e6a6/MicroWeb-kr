@@ -173,6 +173,7 @@
     <ClCompile Include="..\..\src\Nodes\Text.cpp" />
     <ClCompile Include="..\..\src\Font.cpp" />
     <ClCompile Include="..\..\src\Hangul.cpp" />
+    <ClCompile Include="..\..\src\HanIME.cpp" />
     <ClCompile Include="..\..\src\Interface.cpp" />
     <ClCompile Include="..\..\src\Microweb.cpp" />
     <ClCompile Include="..\..\src\Page.cpp" />
@@ -225,6 +226,7 @@
     <ClInclude Include="..\..\src\Nodes\Text.h" />
     <ClInclude Include="..\..\src\Font.h" />
     <ClInclude Include="..\..\src\Hangul.h" />
+    <ClInclude Include="..\..\src\HanIME.h" />
     <ClInclude Include="..\..\src\Interface.h" />
     <ClInclude Include="..\..\src\Page.h" />
     <ClInclude Include="..\..\src\Parser.h" />

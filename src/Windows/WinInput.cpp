@@ -129,6 +129,11 @@ void WindowsInputDriver::RefreshCursor()
 	SetMouseCursor(currentMouseCursor);
 }
 
+bool WindowsInputDriver::IsCapsLockOn()
+{
+	return (GetKeyState(VK_CAPITAL) & 1) != 0;
+}
+
 InputButtonCode WindowsInputDriver::GetKeyPress()
 {
 	if (inputQueue.size())
@@ -152,7 +157,11 @@ void WindowsInputDriver::QueueKeyPress(WPARAM code)
 
 void WindowsInputDriver::QueueCharPress(char code)
 {
-	if (code >= 32 && code < 128)
+	if (code == ' ' && (GetKeyState(VK_SHIFT) & 0x8000))
+	{
+		inputQueue.push_back(KEYCODE_HANGUL_TOGGLE);
+	}
+	else if (code >= 32 && code < 128)
 	{
 		inputQueue.push_back(code);
 	}
