@@ -6,6 +6,7 @@
 #include "../Platform.h"
 #include "../KeyCodes.h"
 #include "../App.h"
+#include "../Hangul.h"
 
 #define PASSWORD_CHARACTER '\x95'
 #define PASSWORD_CHARACTER_STRING "\x95"
@@ -82,12 +83,12 @@ void TextFieldNode::DrawHighlight(Node* node, uint8_t colour)
 
 void TextFieldNode::DrawPasswordString(DrawContext& context, Font* font, const char* str, int x, int y, uint8_t colour)
 {
-	size_t length = strlen(str);
 	int glyphWidth = font->GetGlyphWidth(PASSWORD_CHARACTER);
-	while (length--)
+	while (*str)
 	{
 		context.surface->DrawString(context, font, PASSWORD_CHARACTER_STRING, x, y, colour);
 		x += glyphWidth;
+		str += Hangul::CharLength(str);
 	}
 }
 
@@ -275,12 +276,9 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 			}
 			else if (cursorPosition > 0)
 			{
-				int len = (int)strlen(data->buffer);
-				for (int n = cursorPosition - 1; n < len; n++)
-				{
-					data->buffer[n] = data->buffer[n + 1];
-				}
-				MoveCursorPosition(node, cursorPosition - 1);
+				int previous = Hangul::PreviousCharPosition(data->buffer, cursorPosition);
+				memmove(data->buffer + previous, data->buffer + cursorPosition, strlen(data->buffer + cursorPosition) + 1);
+				MoveCursorPosition(node, previous);
 				RedrawModified(node, cursorPosition);
 			}
 			ShiftIntoView(node);
@@ -295,10 +293,8 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 			}
 			else if (cursorPosition < len)
 			{
-				for (int n = cursorPosition; n < len; n++)
-				{
-					data->buffer[n] = data->buffer[n + 1];
-				}
+				int charLength = Hangul::CharLength(data->buffer + cursorPosition);
+				memmove(data->buffer + cursorPosition, data->buffer + cursorPosition + charLength, len - cursorPosition - charLength + 1);
 				RedrawModified(node, cursorPosition);
 			}
 			ShiftIntoView(node);
@@ -320,7 +316,7 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 			}
 			else if (cursorPosition > 0)
 			{
-				MoveCursorPosition(node, cursorPosition - 1);
+				MoveCursorPosition(node, Hangul::PreviousCharPosition(data->buffer, cursorPosition));
 			}
 			ShiftIntoView(node);
 			return true;
@@ -333,7 +329,7 @@ bool TextFieldNode::HandleEvent(Node* node, const Event& event)
 			}
 			else if (cursorPosition < strlen(data->buffer))
 			{
-				MoveCursorPosition(node, cursorPosition + 1);
+				MoveCursorPosition(node, cursorPosition + Hangul::CharLength(data->buffer + cursorPosition));
 			}
 			ShiftIntoView(node);
 			return true;
@@ -378,10 +374,11 @@ int TextFieldNode::GetBufferPixelWidth(Node* node, int start, int end)
 	Font* font = node->GetStyleFont();
 	int x = 0;
 
-	for (int n = 0; n < end; n++)
+	int n = 0;
+	while (n < end && data->buffer[n])
 	{
-		if (!data->buffer[n])
-			break;
+		int length;
+		int charWidth = font->GetCharWidth(data->buffer + n, length);
 
 		if (n >= start)
 		{
@@ -391,9 +388,10 @@ int TextFieldNode::GetBufferPixelWidth(Node* node, int start, int end)
 			}
 			else
 			{
-				x += font->GetGlyphWidth(data->buffer[n]);
+				x += charWidth;
 			}
 		}
+		n += length;
 	}
 
 	return x;
@@ -479,6 +477,7 @@ void TextFieldNode::RedrawModified(Node* node, int position)
 
 void TextFieldNode::ShiftIntoView(Node* node)
 {
+	TextFieldNode::Data* data = static_cast<TextFieldNode::Data*>(node);
 	bool needsRedraw = false;
 
 	if (cursorPosition < 0)
@@ -498,7 +497,7 @@ void TextFieldNode::ShiftIntoView(Node* node)
 		while (cursorPixelPosition > node->size.x - 4)
 		{
 			needsRedraw = true;
-			shiftPosition++;
+			shiftPosition += Hangul::CharLength(data->buffer + shiftPosition);
 			cursorPixelPosition = GetBufferPixelWidth(node, shiftPosition, cursorPosition);
 		}
 	}
@@ -547,15 +546,18 @@ int TextFieldNode::PickPosition(Node* node, int x, int y)
 			break;
 		}
 
+		int length;
+		int charWidth = font->GetCharWidth(data->buffer + result, length);
+
 		if (data->isPassword)
 		{
 			x -= font->GetGlyphWidth(PASSWORD_CHARACTER);
 		}
 		else
 		{
-			x -= font->GetGlyphWidth(data->buffer[result]);
+			x -= charWidth;
 		}
-		result++;
+		result += length;
 	}
 
 	return result;

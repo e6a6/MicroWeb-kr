@@ -15,6 +15,11 @@ public:
 	static MemBlockAllocator pageBlockAllocator;
 
 	static void GenerateMemoryReport(char* outString);
+
+	// Stack use measurement: fill once at start-up, then report the bytes never touched
+	static void FillUnusedStack();
+	static unsigned GetStackHeadroom();
+	static unsigned GetStackSize();
 	static long GetConventionalMemoryAvailableKB();
 };
 

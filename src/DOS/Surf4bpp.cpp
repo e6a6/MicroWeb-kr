@@ -313,7 +313,9 @@ void DrawSurface_4BPP::DrawString(DrawContext& context, Font* font, const char* 
 	// Set bit mask
 	outp(GC_INDEX, GC_BITMASK);
 
-	uint8_t bold = (style & FontStyle::Bold) ? 1 : 0;
+
+	uint8_t italicTwo, italicOne;
+	Font::GetItalicRows(font->glyphHeight, italicTwo, italicOne);
 
 	while (*text)
 	{
@@ -324,12 +326,16 @@ void DrawSurface_4BPP::DrawString(DrawContext& context, Font* font, const char* 
 			continue;
 		}
 
-		int index = c - 32;
-		uint8_t glyphWidth = font->glyphs[index].width;
-		uint8_t glyphTop = font->glyphs[index].top;
-		uint8_t glyphBottom = font->glyphs[index].bottom;
+		uint8_t* glyphSource;
+		uint8_t glyphAdvance;
+		FontStyle::Type glyphStyle = style;
+		Font::Glyph* glyph = font->FetchGlyph(c, text, glyphSource, glyphStyle, glyphAdvance);
+		uint8_t bold = (glyphStyle & FontStyle::Bold) ? 1 : 0;
+		uint8_t glyphWidth = glyph->width;
+		uint8_t glyphTop = glyph->top;
+		uint8_t glyphBottom = glyph->bottom;
 		uint8_t glyphWidthBytes = (glyphWidth + 7) >> 3;
-		uint8_t* glyphData = font->glyphData + font->glyphs[index].offset;
+		uint8_t* glyphData = glyphSource;
 		int outY = y;
 
 		if (glyphWidth == 0)
@@ -353,7 +359,7 @@ void DrawSurface_4BPP::DrawString(DrawContext& context, Font* font, const char* 
 
 		glyphWidth += bold;
 
-		if (x + glyphWidth > context.clipRight)
+		if (x + glyphWidth + ((glyphStyle & FontStyle::Italic) ? Font::italicLean : 0) > context.clipRight)
 		{
 			break;
 		}
@@ -366,10 +372,14 @@ void DrawSurface_4BPP::DrawString(DrawContext& context, Font* font, const char* 
 			{
 				uint8_t writeOffset = (uint8_t)(x) & 0x7;
 
-				if ((style & FontStyle::Italic) && j < (font->glyphHeight >> 1))
+				if (glyphStyle & FontStyle::Italic)
 				{
-					writeOffset++;
+					writeOffset += (j < italicTwo) ? 2 : (j < italicOne) ? 1 : 0;
 				}
+
+				// A lean past the end of the byte continues in the next one
+				uint8_t* rowPtr = VRAMptr + (writeOffset >> 3);
+				writeOffset &= 7;
 
 				uint8_t boldCarry = 0;
 
@@ -394,12 +404,12 @@ void DrawSurface_4BPP::DrawString(DrawContext& context, Font* font, const char* 
 					volatile uint8_t latchRead;
 
 					outp(GC_DATA, glyphPixels >> writeOffset);
-					latchRead = VRAMptr[i];
-					VRAMptr[i] = colour;
+					latchRead = rowPtr[i];
+					rowPtr[i] = colour;
 
 					outp(GC_DATA, glyphPixels << (8 - writeOffset));
-					latchRead = VRAMptr[i + 1];
-					VRAMptr[i + 1] = colour;
+					latchRead = rowPtr[i + 1];
+					rowPtr[i + 1] = colour;
 				}
 
 				outY++;
@@ -407,7 +417,7 @@ void DrawSurface_4BPP::DrawString(DrawContext& context, Font* font, const char* 
 			}
 		}
 
-		x += glyphWidth;
+		x += glyphAdvance;
 	}
 
 	if ((style & FontStyle::Underline) && y - firstLine + font->glyphHeight - 1 < context.clipBottom)

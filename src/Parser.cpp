@@ -20,6 +20,7 @@
 #include "Tags.h"
 #include "Page.h"
 #include "Unicode.inc"
+#include "Hangul.h"
 #include "Nodes/Text.h"
 #include "Nodes/ImgNode.h"
 #include "Nodes/Break.h"
@@ -265,6 +266,22 @@ const char* ampersandEscapeSequences[] =
 	"yacute",		"\xFD",					//	ý	253	&yacute;	Latin small letter y with acute
 	"thorn",		"\xFE",					//	þ	254	&thorn;	Latin small letter thorn
 	"yuml",			"\xFF",					//	ÿ	255	&yuml;	Latin small letter y with diaeresis
+	// ASCII stand-ins for common punctuation without a glyph
+	"hellip",		"...",
+	"mdash",		"-",
+	"ndash",		"-",
+	"lsquo",		"'",
+	"rsquo",		"'",
+	"sbquo",		"'",
+	"ldquo",		"\"",
+	"rdquo",		"\"",
+	"bdquo",		"\"",
+	"trade",		"TM",
+	"larr",		"<-",
+	"rarr",		"->",
+	"euro",		"EUR",
+	"minus",		"-",
+	"prime",		"'",
 
 };
 
@@ -497,11 +514,18 @@ void HTMLParser::FlushTextBuffer()
 	textBuffer[0] = '\0';
 }
 
-const char* HTMLParser::GetUnicodeString(int unicodePoint)
+const char* HTMLParser::GetUnicodeString(long unicodePoint)
 {
 	TextEncodingPage* encodingPage = NULL;
 
-	if (unicodePoint >= 0x80 && unicodePoint <= 0xff)
+	if (unicodePoint < 0x80)
+	{
+		static char ascii[2];
+		ascii[0] = unicodePoint >= ' ' ? (char)unicodePoint : '?';
+		ascii[1] = '\0';
+		return ascii;
+	}
+	else if (unicodePoint >= 0x80 && unicodePoint <= 0xff)
 	{
 		encodingPage = &UTF8_Latin1Supplement;
 		unicodePoint -= 0x80;
@@ -516,9 +540,76 @@ const char* HTMLParser::GetUnicodeString(int unicodePoint)
 	{
 		return encodingPage->replacement[unicodePoint];
 	}
+
+	static char hangulSequence[4];
+	if (Hangul::EncodeUnicode(unicodePoint, hangulSequence))
+	{
+		return hangulSequence;
+	}
+
+	const char* fallback = Hangul::UnicodeFallback(unicodePoint);
+	return fallback ? fallback : "?";
+}
+
+bool HTMLParser::IsKoreanCharset(const char* name)
+{
+	return !stricmp(name, "euc-kr") || !stricmp(name, "ks_c_5601-1987") || !stricmp(name, "ks_c_5601") || !stricmp(name, "cp949")
+		|| !stricmp(name, "x-windows-949") || !stricmp(name, "windows-949") || !stricmp(name, "uhc") || !stricmp(name, "euckr");
+}
+
+void HTMLParser::ParseSequence(const char* sequence)
+{
+	// Don't let a flush of a full text buffer split a multi-byte sequence across nodes
+	if (parseState == ParseText && sequence[0] && sequence[1] && textBufferSize + strlen(sequence) >= sizeof(textBuffer) - 1)
+	{
+		FlushTextBuffer();
+	}
+
+	while (*sequence)
+	{
+		char c = *sequence++;
+
+		// Stand-ins like "<-" are text, not markup
+		if (parseState == ParseText && (c == '<' || c == '&'))
+		{
+			AppendTextBuffer(c);
+		}
+		else
+		{
+			ParseChar(c);
+		}
+	}
+}
+
+void HTMLParser::ParseEUCKR(uint8_t code)
+{
+	if (parsingUnicode)
+	{
+		parsingUnicode = false;
+
+		long codepoint = Hangul::DecodeEUCKR((uint8_t)unicodePoint, code);
+		if (codepoint >= 0)
+		{
+			ParseSequence(GetUnicodeString(codepoint));
+			return;
+		}
+
+		// Not a valid second byte so treat it as a character of its own
+		ParseChar('?');
+	}
+
+	if (code >= 0x81 && code <= 0xfe)
+	{
+		parsingUnicode = true;
+		unicodePoint = code;
+	}
+	else if (code >= 0x80)
+	{
+		ParseChar('?');
+	}
 	else
 	{
-		return "?";
+		ParseChar((char)code);
 	}
 }
 
@@ -543,7 +634,7 @@ void HTMLParser::ReplaceAmpersandEscapeSequences(char* buffer, bool replaceNonBr
 			{
 				if (*buffer == '#')
 				{
-					int number = 0;
+					long number = 0;
 
 					// This is a entity number
 					if (buffer[1] == 'x' || buffer[1] == 'X')
@@ -553,7 +644,7 @@ void HTMLParser::ReplaceAmpersandEscapeSequences(char* buffer, bool replaceNonBr
 					}
 					else
 					{
-						number = atoi(buffer + 1);
+						number = atol(buffer + 1);
 					}
 					buffer--;
 
@@ -670,6 +761,12 @@ void HTMLParser::Parse(char* buffer, size_t count)
 		char c = *buffer++;
 		count--;
 
+		if (textEncoding == TextEncoding::EUC_KR)
+		{
+			ParseEUCKR((uint8_t)c);
+			continue;
+		}
+
 		if ((unsigned char)c > 127)
 		{
 			switch (textEncoding)
@@ -724,11 +821,7 @@ void HTMLParser::Parse(char* buffer, size_t count)
 						// Unicode point is complete
 						parsingUnicode = false;
 
-						const char* unicodeReplacement = GetUnicodeString(unicodePoint);
-						for (const char* s = unicodeReplacement; s && *s; s++)
-						{
-							ParseChar(*s);
-						}
+						ParseSequence(GetUnicodeString(unicodePoint));
 					}
 				}
 				break;
@@ -1215,6 +1308,10 @@ bool HTMLParser::SetContentType(const char* contentType)
 			else if (!stricmp(contentTypeParser.Value(), "Windows-1252"))
 			{
 				SetTextEncoding(TextEncoding::ISO_8859_1);
+			}
+			else if (IsKoreanCharset(contentTypeParser.Value()))
+			{
+				SetTextEncoding(TextEncoding::EUC_KR);
 			}
 		}
 		else if (!stricmp(contentTypeParser.Key(), "text/plain"))

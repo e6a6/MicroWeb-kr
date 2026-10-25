@@ -1,4 +1,5 @@
 #include <memory.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include "DataPack.h"
@@ -34,6 +35,8 @@ bool DataPack::Load(const char* path)
 	}
 
 	DataPackHeader header;
+
+	packLetter = (char)toupper(path[0]);
 
 	fread(&header.numEntries, sizeof(uint16_t), 1, fs);
 	header.entries = new DataPackEntry[header.numEntries];

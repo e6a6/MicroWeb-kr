@@ -14,6 +14,8 @@
 
 #include "Font.h"
 
+uint8_t Font::italicLean = 2;
+
 int Font::CalculateWidth(const char* text, FontStyle::Type style)
 {
 	int result = 0;
@@ -22,6 +24,14 @@ int Font::CalculateWidth(const char* text, FontStyle::Type style)
 
 	while (*text)
 	{
+		if (IS_HANGUL_LEAD(*text))
+		{
+			int length;
+			result += HangulGetCharWidth(this, text, length, style);
+			text += length;
+			continue;
+		}
+
 		char c = *text++;
 
 		int index = (unsigned char)c - FIRST_FONT_GLYPH;
@@ -38,6 +48,17 @@ int Font::CalculateWidth(const char* text, FontStyle::Type style)
 	}
 
 	return result;
+}
+
+int Font::GetCharWidth(const char* text, int& length, FontStyle::Type style)
+{
+	if (IS_HANGUL_LEAD(*text))
+	{
+		return HangulGetCharWidth(this, text, length, style);
+	}
+
+	length = 1;
+	return GetGlyphWidth(*text, style);
 }
 
 int Font::GetGlyphWidth(char c, FontStyle::Type style)

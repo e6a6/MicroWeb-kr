@@ -75,6 +75,9 @@ struct DataPack
 	Font* fonts[NUM_FONT_SIZES];
 	Font* monoFonts[NUM_FONT_SIZES];
 
+	// First letter of the loaded data pack file name (C, E, D or L)
+	char packLetter;
+
 	bool LoadPreset(Preset preset);
 	bool Load(const char* path);
 	Font* GetFont(int fontSize, FontStyle::Type fontStyle);

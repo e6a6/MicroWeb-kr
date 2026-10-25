@@ -21,6 +21,16 @@
 #define LAST_FONT_GLYPH 255
 #define NUM_GLYPH_ENTRIES (LAST_FONT_GLYPH + 1 - FIRST_FONT_GLYPH)
 
+// Hangul is stored in page text as multi-byte sequences with lead bytes that no
+// other internal character uses (0x95 is the bullet glyph):
+//   0x80-0x94 + 1 trail byte  : KS X 1001 syllable or compatibility jamo
+//   0x96 + 2 trail bytes      : any other Hangul syllable
+// Trail bytes are always >= 0x80 so ASCII scanning of the text is unaffected
+#define HANGUL_LEAD_FIRST 0x80
+#define HANGUL_LEAD_LAST_SHORT 0x94
+#define HANGUL_LEAD_EXTENDED 0x96
+#define IS_HANGUL_LEAD(c) ((uint8_t)(c) >= HANGUL_LEAD_FIRST && (uint8_t)(c) <= HANGUL_LEAD_EXTENDED && (uint8_t)(c) != 0x95)
+
 struct FontStyle
 {
 	enum Type
@@ -51,6 +61,39 @@ struct Font
 
 	int CalculateWidth(const char* text, FontStyle::Type style = FontStyle::Regular);
 	int GetGlyphWidth(char c, FontStyle::Type style = FontStyle::Regular);
+
+	// Width of the character at text, which may be a multi-byte Hangul sequence
+	int GetCharWidth(const char* text, int& length, FontStyle::Type style = FontStyle::Regular);
+
+	// How far italic text leans: 0 = upright, 1 = one pixel, 2 = two pixels
+	static uint8_t italicLean;
+
+	// Rows above twoPixels shift right two pixels and rows above onePixel shift one pixel
+	static void GetItalicRows(uint8_t height, uint8_t& twoPixels, uint8_t& onePixel)
+	{
+		twoPixels = italicLean >= 2 ? height / 3 : 0;
+		onePixel = italicLean >= 2 ? (height * 2) / 3 : italicLean ? height >> 1 : 0;
+	}
+
+	// Used by the draw surfaces: looks up the glyph for c, consuming any trail bytes from text.
+	// style may have bold/italic removed for glyphs that should not be synthesised
+	inline Glyph* FetchGlyph(unsigned char c, const char*& text, uint8_t*& data, FontStyle::Type& style, uint8_t& advance);
 };
+
+Font::Glyph* HangulFetchGlyph(Font* font, unsigned char lead, const char*& text, uint8_t*& data, FontStyle::Type& style, uint8_t& advance);
+int HangulGetCharWidth(Font* font, const char* text, int& length, FontStyle::Type style);
+
+inline Font::Glyph* Font::FetchGlyph(unsigned char c, const char*& text, uint8_t*& data, FontStyle::Type& style, uint8_t& advance)
+{
+	if (IS_HANGUL_LEAD(c))
+	{
+		return HangulFetchGlyph(this, c, text, data, style, advance);
+	}
+
+	Glyph* glyph = &glyphs[c - FIRST_FONT_GLYPH];
+	data = glyphData + glyph->offset;
+	advance = glyph->width + ((style & FontStyle::Bold) ? 1 : 0);
+	return glyph;
+}
 
 #endif

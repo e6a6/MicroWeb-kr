@@ -12,6 +12,7 @@ file Platform.obj
 file Colour.obj 
 file VidModes.obj 
 file Font.obj 
+file Hangul.obj
 file Style.obj 
 file Interface.obj 
 file DOSInput.obj 

@@ -14,7 +14,9 @@
 
 #include <direct.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "App.h"
+#include "Hangul.h"
 #include "Platform.h"
 #include "HTTP.h"
 #include "Image/Decoder.h"
@@ -27,6 +29,8 @@ App::App()
 {
 	app = this;
 	requestedNewPage = false;
+	loadTaskTargetNode = nullptr;
+	running = false;
 
 	memset(pageHistoryBuffer, 0, MAX_PAGE_HISTORY_BUFFER_SIZE);
 	pageHistoryPtr = pageHistoryBuffer;
@@ -65,8 +69,11 @@ void App::Run(int argc, char* argv[])
 		{
 			if (*argv[n] != '-')
 			{
-				targetURL = argv[n];
-				break;
+				// Options may also follow the URL
+				if (!targetURL)
+				{
+					targetURL = argv[n];
+				}
 			}
 			else if (!stricmp(argv[n], "-noimages"))
 			{
@@ -92,10 +99,19 @@ void App::Run(int argc, char* argv[])
 			{
 				config.useXMS = false;
 			}
+			else if (!strnicmp(argv[n], "-italic=", 8))
+			{
+				int lean = atoi(argv[n] + 8);
+				Font::italicLean = (uint8_t)(lean < 0 ? 0 : lean > 2 ? 2 : lean);
+			}
+			else if (Hangul::ParseArgument(argv[n]))
+			{
+			}
 		}
 	}
 
 	MemoryManager::pageBlockAllocator.Init();
+	Hangul::Init();
 
 	if (config.loadImages)
 	{
@@ -263,7 +279,16 @@ void App::Run(int argc, char* argv[])
 					}
 					else
 					{
-						page.GetApp().ui.ClearStatusMessage(StatusBarNode::GeneralStatus);
+						// Missing Hangul font files are reported once a page using Hangul has finished loading
+						const char* hangulWarning = Hangul::TakeWarning();
+						if (hangulWarning)
+						{
+							page.GetApp().ui.SetStatusMessage(hangulWarning, StatusBarNode::GeneralStatus);
+						}
+						else
+						{
+							page.GetApp().ui.ClearStatusMessage(StatusBarNode::GeneralStatus);
+						}
 					}
 				}
 			}
@@ -277,9 +302,42 @@ void App::Run(int argc, char* argv[])
 	}
 }
 
+// Hangul in a URL is sent percent-encoded: UTF-8 in the path, the current page's charset in the query
+static const char* EncodeHangulURL(const char* targetURL)
+{
+	static char encoded[MAX_URL_LENGTH];
+	static char path[MAX_URL_LENGTH];
+	const char* query = strchr(targetURL, '?');
+	bool eucKRQuery = App::Get().parser.GetTextEncoding() == TextEncoding::EUC_KR;
+
+	if (!query || !eucKRQuery)
+	{
+		Hangul::PercentEncode(targetURL, encoded, MAX_URL_LENGTH, false);
+		return encoded;
+	}
+
+	int pathLength = (int)(query - targetURL);
+	if (pathLength >= MAX_URL_LENGTH)
+	{
+		pathLength = MAX_URL_LENGTH - 1;
+	}
+	memcpy(path, targetURL, pathLength);
+	path[pathLength] = '\0';
+
+	Hangul::PercentEncode(path, encoded, MAX_URL_LENGTH, false);
+	int encodedLength = (int)strlen(encoded);
+	Hangul::PercentEncode(query, encoded + encodedLength, MAX_URL_LENGTH - encodedLength, true);
+	return encoded;
+}
+
 void LoadTask::Load(HTTPRequest::RequestType requestType, const char* targetURL, HTTPOptions* options)
 {
 	Stop();
+
+	if (Hangul::ContainsHangul(targetURL))
+	{
+		targetURL = EncodeHangulURL(targetURL);
+	}
 
 	url = targetURL;
 

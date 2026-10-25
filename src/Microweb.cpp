@@ -15,11 +15,14 @@
 #include <stdio.h>
 #include "Platform.h"
 #include "App.h"
+#include "Memory/Memory.h"
 
 #pragma warning(disable:4996)
 
 int main(int argc, char* argv[])
 {
+	MemoryManager::FillUnusedStack();
+
 	if (!Platform::Init(argc, argv))
 	{
 		return 0;

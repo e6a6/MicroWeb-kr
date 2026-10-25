@@ -114,10 +114,11 @@ void TextElement::GenerateLayout(Layout& layout, Node* node)
 	Node* subTextNode = node->firstChild.Get();
 	bool hasModified = false;
 
-	for(charIndex = 0; ; charIndex++)
+	int charLength = 1;
+
+	for(charIndex = 0; ; charIndex += charLength)
 	{
 		char c = text[charIndex];
-		bool isEnd = text[charIndex + 1] == 0;
 
 		if (c == ' ' || c == '\t')
 		{
@@ -132,7 +133,8 @@ void TextElement::GenerateLayout(Layout& layout, Node* node)
 			hasModified = true;
 		}
 
-		int glyphWidth = font->GetGlyphWidth(c, node->GetStyle().fontStyle);
+		int glyphWidth = font->GetCharWidth(text + charIndex, charLength, node->GetStyle().fontStyle);
+		bool isEnd = text[charIndex + charLength] == 0;
 		width += glyphWidth;
 
 		bool cannotFit = width > layout.AvailableWidth();
@@ -156,7 +158,7 @@ void TextElement::GenerateLayout(Layout& layout, Node* node)
 			if (isEnd && !cannotFit)
 			{
 				// End of the line so just emit everything
-				emitLength = charIndex + 1 - emitStartPosition;
+				emitLength = charIndex + charLength - emitStartPosition;
 				emitWidth = width;
 				nextIndex = -1;
 

@@ -30,7 +30,8 @@ struct TextEncoding
 	{
 		UTF8,
 		ISO_8859_1,
-		ISO_8859_2
+		ISO_8859_2,
+		EUC_KR
 	};
 };
 
@@ -86,6 +87,8 @@ public:
 	void EmitImage(Image* image, int imageWidth, int imageHeight);
 
 	void SetTextEncoding(TextEncoding::Type newType);
+	TextEncoding::Type GetTextEncoding() { return textEncoding; }
+	static bool IsKoreanCharset(const char* name);
 
 	void PushPreFormatted();
 	void PopPreFormatted();
@@ -93,13 +96,15 @@ public:
 	static uint8_t ParseColourCode(const char* colourCode);
 
 	static void ReplaceAmpersandEscapeSequences(char* buffer, bool replaceNonBreakingSpace = true);
-	static const char* GetUnicodeString(int codePoint);
+	static const char* GetUnicodeString(long codePoint);
 
 	void Finish();
 	bool IsFinished() { return parseState == ParseFinished; }
 
 private:
 	void ParseChar(char c);
+	void ParseSequence(const char* sequence);
+	void ParseEUCKR(uint8_t code);
 
 	//HTMLNode* CreateNode(HTMLNode::NodeType nodeType, HTMLNode* parentNode);
 	void AppendTextBuffer(char c);

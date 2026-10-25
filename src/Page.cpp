@@ -32,6 +32,9 @@
 
 Page::Page(App& inApp) : app(inApp), layout(*this)
 {
+	// The interface is built before the first Reset() and reads the page height
+	pageWidth = 0;
+	pageHeight = 0;
 }
 
 void Page::Reset()

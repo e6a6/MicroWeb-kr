@@ -310,7 +310,9 @@ void DrawSurface_4BPP_PC1512::DrawString(DrawContext& context, Font* font, const
 		y += firstLine;
 	}
 
-	uint8_t bold = (style & FontStyle::Bold) ? 1 : 0;
+
+	uint8_t italicTwo, italicOne;
+	Font::GetItalicRows(font->glyphHeight, italicTwo, italicOne);
 
 	while (*text)
 	{
@@ -321,10 +323,14 @@ void DrawSurface_4BPP_PC1512::DrawString(DrawContext& context, Font* font, const
 			continue;
 		}
 
-		int index = c - 32;
-		uint8_t glyphWidth = font->glyphs[index].width;
+		uint8_t* glyphSource;
+		uint8_t glyphAdvance;
+		FontStyle::Type glyphStyle = style;
+		Font::Glyph* glyph = font->FetchGlyph(c, text, glyphSource, glyphStyle, glyphAdvance);
+		uint8_t bold = (glyphStyle & FontStyle::Bold) ? 1 : 0;
+		uint8_t glyphWidth = glyph->width;
 		uint8_t glyphWidthBytes = (glyphWidth + 7) >> 3;
-		uint8_t glyphBottom = font->glyphs[index].bottom;
+		uint8_t glyphBottom = glyph->bottom;
 
 		if (glyphBottom > lastLine - 1)
 		{
@@ -337,16 +343,16 @@ void DrawSurface_4BPP_PC1512::DrawString(DrawContext& context, Font* font, const
 
 		glyphWidth += bold;
 
-		if (x + glyphWidth > context.clipRight)
+		if (x + glyphWidth + ((glyphStyle & FontStyle::Italic) ? Font::italicLean : 0) > context.clipRight)
 		{
 			break;
 		}
 
-		uint8_t* glyphDataPtr = font->glyphData + font->glyphs[index].offset;
+		uint8_t* glyphDataPtr = glyphSource;
 
 		for (int plane = 0; plane < 4; plane++)
 		{
-			uint8_t glyphTop = font->glyphs[index].top;
+			uint8_t glyphTop = glyph->top;
 			uint8_t* glyphData = glyphDataPtr;
 			int outY = y;
 
@@ -373,10 +379,14 @@ void DrawSurface_4BPP_PC1512::DrawString(DrawContext& context, Font* font, const
 				{
 					uint8_t writeOffset = (uint8_t)(x) & 0x7;
 
-					if ((style & FontStyle::Italic) && j < (font->glyphHeight >> 1))
+					if (glyphStyle & FontStyle::Italic)
 					{
-						writeOffset++;
+						writeOffset += (j < italicTwo) ? 2 : (j < italicOne) ? 1 : 0;
 					}
+
+					// A lean past the end of the byte continues in the next one
+					uint8_t* rowPtr = VRAMptr + (writeOffset >> 3);
+					writeOffset &= 7;
 
 					uint8_t boldCarry = 0;
 
@@ -398,8 +408,8 @@ void DrawSurface_4BPP_PC1512::DrawString(DrawContext& context, Font* font, const
 							}
 						}
 
-						VRAMptr[i] &= ~(glyphPixels >> writeOffset);
-						VRAMptr[i + 1] &= ~(glyphPixels << (8 - writeOffset));
+						rowPtr[i] &= ~(glyphPixels >> writeOffset);
+						rowPtr[i + 1] &= ~(glyphPixels << (8 - writeOffset));
 					}
 
 					outY++;
@@ -412,10 +422,14 @@ void DrawSurface_4BPP_PC1512::DrawString(DrawContext& context, Font* font, const
 				{
 					uint8_t writeOffset = (uint8_t)(x) & 0x7;
 
-					if ((style & FontStyle::Italic) && j < (font->glyphHeight >> 1))
+					if (glyphStyle & FontStyle::Italic)
 					{
-						writeOffset++;
+						writeOffset += (j < italicTwo) ? 2 : (j < italicOne) ? 1 : 0;
 					}
+
+					// A lean past the end of the byte continues in the next one
+					uint8_t* rowPtr = VRAMptr + (writeOffset >> 3);
+					writeOffset &= 7;
 
 					uint8_t boldCarry = 0;
 
@@ -437,8 +451,8 @@ void DrawSurface_4BPP_PC1512::DrawString(DrawContext& context, Font* font, const
 							}
 						}
 
-						VRAMptr[i] |= (glyphPixels >> writeOffset);
-						VRAMptr[i + 1] |= (glyphPixels << (8 - writeOffset));
+						rowPtr[i] |= (glyphPixels >> writeOffset);
+						rowPtr[i + 1] |= (glyphPixels << (8 - writeOffset));
 					}
 
 					outY++;
@@ -447,7 +461,7 @@ void DrawSurface_4BPP_PC1512::DrawString(DrawContext& context, Font* font, const
 			}
 		}
 
-		x += glyphWidth;
+		x += glyphAdvance;
 
 		//if (x >= context.clipRight)
 		//{

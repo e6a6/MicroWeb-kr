@@ -28,12 +28,17 @@
 #include "DataPack.h"
 #include "Event.h"
 #include "Memory/Memory.h"
+#include "Hangul.h"
 
 AppInterface::AppInterface(App& inApp) : app(inApp)
 {
 	oldMouseX = -1;
 	oldMouseY = -1;
 	oldButtons = 0;
+	oldPageHeight = 0;
+	scrollPositionX = 0;
+	scrollPositionY = 0;
+	pageHeightForDimensionScaling = 0;
 
 	hoverNode = nullptr;
 	focusedNode = nullptr;
@@ -264,6 +269,14 @@ void AppInterface::Update()
 		{
 			char tempMessage[100];
 			MemoryManager::GenerateMemoryReport(tempMessage);
+			SetStatusMessage(tempMessage, StatusBarNode::GeneralStatus);
+		}
+			break;
+
+		case 'k':
+		{
+			char tempMessage[100];
+			Hangul::GenerateStatusReport(tempMessage, sizeof(tempMessage));
 			SetStatusMessage(tempMessage, StatusBarNode::GeneralStatus);
 		}
 			break;

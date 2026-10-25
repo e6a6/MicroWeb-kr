@@ -21,6 +21,11 @@ public:
 	void* MapBlock(MemBlockHandle& handle);
 	void Commit(MemBlockHandle& handle);
 
+	// Space reserved here is kept across Reset() and accessed with Read/Write only
+	long Reserve(long size);
+	bool Read(long offset, void* dest, uint16_t length);
+	bool Write(long offset, const void* src, uint16_t length);
+
 	void Shutdown();
 
 	long TotalAllocated() { return totalAllocated; }
@@ -31,6 +36,7 @@ private:
 
 	long totalAllocated;
 	long totalUsed;
+	long reservedSize;
 
 	void* buffer;
 	uint16_t allocationHandle;

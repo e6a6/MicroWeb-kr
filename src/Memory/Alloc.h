@@ -26,6 +26,8 @@ inline void* NormalizeFarPointer(void* input)
 #define NormalizeFarPointer(x) (x)
 #endif
 
+// Objects are cleared before construction: some constructors leave members unset, and on real
+// machines (unlike emulators) freshly allocated memory holds whatever was there before
 class Allocator
 {
 public:
@@ -58,6 +60,7 @@ public:
 		void* mem = Allocate(sizeof(T));
 		if (mem)
 		{
+			memset(mem, 0, sizeof(T));
 			return new (mem) T();
 		}
 		return nullptr;
@@ -69,6 +72,7 @@ public:
 		void* mem = Allocate(sizeof(T));
 		if (mem)
 		{
+			memset(mem, 0, sizeof(T));
 			return new (mem) T(a);
 		}
 		return nullptr;
@@ -80,6 +84,7 @@ public:
 		void* mem = Allocate(sizeof(T));
 		if (mem)
 		{
+			memset(mem, 0, sizeof(T));
 			return new (mem) T(a, b);
 		}
 		return nullptr;
@@ -91,6 +96,7 @@ public:
 		void* mem = Allocate(sizeof(T));
 		if (mem)
 		{
+			memset(mem, 0, sizeof(T));
 			return new (mem) T(a, b, c);
 		}
 		return nullptr;
@@ -102,6 +108,7 @@ public:
 		void* mem = Allocate(sizeof(T));
 		if (mem)
 		{
+			memset(mem, 0, sizeof(T));
 			return new (mem) T(a, b, c, d);
 		}
 		return nullptr;

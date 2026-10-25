@@ -81,6 +81,7 @@ void XMSManager::Init()
 {
     totalUsed = 0;
     totalAllocated = 0;
+    reservedSize = 0;
     isAvailable = false;
 
     union REGS r;
@@ -157,7 +158,46 @@ void XMSManager::Init()
 
 void XMSManager::Reset()
 {
-    totalUsed = 0;
+    totalUsed = reservedSize;
+}
+
+long XMSManager::Reserve(long size)
+{
+    // Pad to 4 byte boundary
+    size = (size + 3) & ~3L;
+
+    if (!isAvailable || totalUsed != reservedSize || totalUsed + size > totalAllocated)
+    {
+        return -1;
+    }
+
+    long result = reservedSize;
+    reservedSize += size;
+    totalUsed = reservedSize;
+    return result;
+}
+
+bool XMSManager::Read(long offset, void* dest, uint16_t length)
+{
+    // XMS moves must be an even number of bytes
+    g_XMSMove.length = (length + 1) & ~1;
+    g_XMSMove.srcHandle = allocationHandle;
+    g_XMSMove.src.xmsAddress = offset;
+    g_XMSMove.destHandle = 0;
+    g_XMSMove.dest.ptr = dest;
+
+    return XMSTransferCall() != 0;
+}
+
+bool XMSManager::Write(long offset, const void* src, uint16_t length)
+{
+    g_XMSMove.length = (length + 1) & ~1;
+    g_XMSMove.srcHandle = 0;
+    g_XMSMove.src.ptr = (void*) src;
+    g_XMSMove.destHandle = allocationHandle;
+    g_XMSMove.dest.xmsAddress = offset;
+
+    return XMSTransferCall() != 0;
 }
 
 void XMSManager::Shutdown()

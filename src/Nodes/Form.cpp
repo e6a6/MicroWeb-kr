@@ -7,6 +7,7 @@
 #include "Select.h"
 
 #include "../HTTP.h"
+#include "../Hangul.h"
 
 FormNode::Data* FormNode::Construct(Allocator& allocator)
 {
@@ -30,6 +31,13 @@ void FormNode::AppendParameter(char* address, const char* name, const char* valu
 	strncat(address, "=", bufferLength);
 	if (value)
 	{
+		if (Hangul::ContainsHangul(value))
+		{
+			// Form values are sent in the page's charset
+			static char encodedValue[MAX_URL_LENGTH];
+			Hangul::PercentEncode(value, encodedValue, MAX_URL_LENGTH, App::Get().parser.GetTextEncoding() == TextEncoding::EUC_KR);
+			value = encodedValue;
+		}
 		strncat(address, value, bufferLength);
 	}
 	numParams++;

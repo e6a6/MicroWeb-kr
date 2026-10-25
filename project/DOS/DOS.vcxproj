@@ -110,6 +110,7 @@
     <ClCompile Include="..\..\src\DOS\XMS.cpp" />
     <ClCompile Include="..\..\src\Draw\Surf1bpp.cpp" />
     <ClCompile Include="..\..\src\Font.cpp" />
+    <ClCompile Include="..\..\src\Hangul.cpp" />
     <ClCompile Include="..\..\src\Interface.cpp" />
     <ClCompile Include="..\..\src\Memory\LinAlloc.cpp" />
     <ClCompile Include="..\..\src\Microweb.cpp" />
@@ -143,6 +144,7 @@
     <ClInclude Include="..\..\src\Cursor.h" />
     <ClInclude Include="..\..\src\DOS\DOSInput.h" />
     <ClInclude Include="..\..\src\Font.h" />
+    <ClInclude Include="..\..\src\Hangul.h" />
     <ClInclude Include="..\..\src\Nodes\Block.h" />
     <ClInclude Include="..\..\src\Nodes\Break.h" />
     <ClInclude Include="..\..\src\Nodes\ImgNode.h" />

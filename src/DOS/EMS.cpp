@@ -57,6 +57,7 @@ void EMSManager::Init()
 
     allocationPageIndex = 0;
     allocationPageUsed = 0;
+    reservedPages = 0;
 
     for (int n = 0; n < NUM_MAPPABLE_PAGES; n++)
     {
@@ -69,8 +70,90 @@ void EMSManager::Init()
 
 void EMSManager::Reset()
 {
-    allocationPageIndex = 0;
+    allocationPageIndex = reservedPages;
     allocationPageUsed = 0;
+}
+
+long EMSManager::Reserve(long size)
+{
+    uint16_t pagesNeeded = (uint16_t)((size + EMS_PAGE_SIZE - 1) / EMS_PAGE_SIZE);
+
+    if (!isAvailable || allocationPageIndex != reservedPages || allocationPageUsed != 0 || reservedPages + pagesNeeded > numAllocatedPages)
+    {
+        return -1;
+    }
+
+    long result = reservedPages * EMS_PAGE_SIZE;
+    reservedPages += pagesNeeded;
+    allocationPageIndex = reservedPages;
+    return result;
+}
+
+// Copies to or from reserved space through the last physical page, then maps back
+// whatever was there before so pointers handed out by MapBlock stay valid
+bool EMSManager::Copy(long offset, void* buffer, uint16_t length, bool write)
+{
+    if (!isAvailable)
+    {
+        return false;
+    }
+
+    const int physicalPage = NUM_MAPPABLE_PAGES - 1;
+    uint16_t logicalPage = (uint16_t)(offset / EMS_PAGE_SIZE);
+    uint16_t pageOffset = (uint16_t)(offset % EMS_PAGE_SIZE);
+    uint16_t previousPage = mappedPages[physicalPage];
+    union REGS inregs, outregs;
+
+    if (previousPage != logicalPage)
+    {
+        inregs.h.ah = 0x44;
+        inregs.h.al = physicalPage;
+        inregs.x.bx = logicalPage;
+        inregs.x.dx = allocationHandle;
+        int86(EMS_INTERRUPT_NUMBER, &inregs, &outregs);
+        if (outregs.h.ah)
+        {
+            return false;
+        }
+    }
+
+    void* pagePtr = MK_FP(pageAddressSegment + physicalPage * EMS_PAGE_SEGMENT_SPACING, pageOffset);
+    if (write)
+    {
+        memcpy(pagePtr, buffer, length);
+    }
+    else
+    {
+        memcpy(buffer, pagePtr, length);
+    }
+
+    if (previousPage != logicalPage)
+    {
+        if (previousPage != 0xffff)
+        {
+            inregs.h.ah = 0x44;
+            inregs.h.al = physicalPage;
+            inregs.x.bx = previousPage;
+            inregs.x.dx = allocationHandle;
+            int86(EMS_INTERRUPT_NUMBER, &inregs, &outregs);
+        }
+        else
+        {
+            mappedPages[physicalPage] = logicalPage;
+        }
+    }
+
+    return true;
+}
+
+bool EMSManager::Read(long offset, void* dest, uint16_t length)
+{
+    return Copy(offset, dest, length, false);
+}
+
+bool EMSManager::Write(long offset, const void* src, uint16_t length)
+{
+    return Copy(offset, (void*) src, length, true);
 }
 
 void EMSManager::Shutdown()

@@ -542,6 +542,10 @@ void MetaTagHandler::Open(class HTMLParser& parser, char* attributeStr) const
 			{
 				parser.SetTextEncoding(TextEncoding::ISO_8859_2);
 			}
+			else if (HTMLParser::IsKoreanCharset(attributes.Value()))
+			{
+				parser.SetTextEncoding(TextEncoding::EUC_KR);
+			}
 		}
 		else if (!stricmp(attributes.Key(), "content"))
 		{
@@ -556,6 +560,14 @@ void MetaTagHandler::Open(class HTMLParser& parser, char* attributeStr) const
 			else if (strstr(attributes.Value(), "charset=ISO-8859-2") || strstr(attributes.Value(), "charset=windows-1250"))
 			{
 				parser.SetTextEncoding(TextEncoding::ISO_8859_2);
+			}
+			else
+			{
+				const char* charset = strstr(attributes.Value(), "charset=");
+				if (charset && HTMLParser::IsKoreanCharset(charset + 8))
+				{
+					parser.SetTextEncoding(TextEncoding::EUC_KR);
+				}
 			}
 		}
 	}
