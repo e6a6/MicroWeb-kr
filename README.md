@@ -13,7 +13,26 @@ It is tested mainly on a real HP 200LX. Other video modes have mostly been check
 * Italic lean setting, and options can be placed before or after the URL
 * Fixes for uninitialised values that could freeze real hardware at start-up, and for the last word of a paragraph going missing
 
-![Screenshot](screenshot.gif)
+## Screenshots
+Taken in the 640x200 Palmtop CGA mode (`-video=b`) on an emulated HP 200LX (MAME).
+
+The sample Korean portal in [examples/portal](examples/portal), in the style of the late 1990s:
+
+![Korean portal page with a logo, a navigation bar and a banner](screenshots/portal.png)
+
+![Portal categories with icons in a table](screenshots/categories.png)
+
+Typing Hangul in a search box, with the input state at the bottom right:
+
+![Hangul being composed in a form field](screenshots/input.png)
+
+The menu bar (F10):
+
+![View menu opened over the page](screenshots/menu.png)
+
+A long Korean article with links and italic text:
+
+![Korean article](screenshots/article.png)
 
 ## Minimum requirements
 To run you will need:
@@ -130,6 +149,8 @@ python tools/hangul/hgfont.py --defaults
 
 ## 한국어 안내
 MicroWeb-kr은 DOS용 웹 브라우저 [MicroWeb](https://github.com/jhhoward/MicroWeb)에 한글 표시와 입력을 더한 버전입니다. 최소 사양은 원본과 같은 8088, CGA입니다(메모리는 640K 권장). 주로 HP 200LX 실기에서 시험했고, 다른 화면 모드는 대부분 DOSBox-X에서만 확인했습니다.
+
+화면은 위의 [Screenshots](#screenshots)에서 볼 수 있습니다. HP 200LX를 흉내 내는 MAME에서 찍었습니다.
 
 ### 추가된 기능
 * **한글 표시**: UTF-8, EUC-KR, CP949 페이지를 읽고 현대 한글 11,172자를 모두 표시합니다.
