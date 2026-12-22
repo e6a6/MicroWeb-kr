@@ -1,6 +1,7 @@
 ﻿# 실기에 복사할 배포 폴더(dist\MICROWEB)를 만든다
 #
 #   .\devtest\mkdist.ps1
+#   .\devtest\mkdist.ps1 -Out C:\TEMP\MICROWEB -Zip C:\TEMP\microweb.zip     배포용 ZIP 도 만든다 (절대 경로)
 #
 # MICROWEB.EXE 는 압축하지 않는다. 화면 모드별 그리기 코드가 Watcom 오버레이로 실행 파일 뒤에
 # 붙어 있는데, LZEXE 는 이 부분을 살리지 못해 압축본은 어느 모드에서도 실행되지 않는다
@@ -8,7 +9,8 @@
 # 한글 글꼴 파일(HAN*.FNT)은 저장소 루트에 있어야 한다: python tools\hangul\hgfont.py --defaults
 
 param(
-	[string]$Out = ''
+	[string]$Out = '',
+	[string]$Zip = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,7 +25,10 @@ foreach ($dat in 'CGA', 'EGA', 'Default', 'LowRes') {
 	Copy-Item (Join-Path $root "$dat.dat") (Join-Path $Out ($dat.ToUpper() + '.DAT'))
 }
 # Start page opened when MicroWeb runs without a URL, meant to be edited by the user
-Copy-Item (Join-Path $root 'HOME.HTM') (Join-Path $Out 'HOME.HTM')
+Copy-Item (Join-Path $root 'examples\HOME.HTM') (Join-Path $Out 'HOME.HTM')
+
+# The sample portal, linked from the start page, shows Hangul without a network
+Copy-Item -Recurse (Join-Path $root 'examples\portal') (Join-Path $Out 'PORTAL')
 
 $fonts = @(Get-ChildItem $root -Filter 'HAN*.FNT')
 if ($fonts.Count -eq 0) { throw 'no HAN*.FNT files: run python tools\hangul\hgfont.py --defaults' }
@@ -32,13 +37,21 @@ $fonts | Copy-Item -Destination $Out
 # Galmuri is under the SIL Open Font License, which must travel with the font files
 Copy-Item (Join-Path $root 'tools\hangul\fonts\Galmuri-LICENSE.txt') (Join-Path $Out 'GALMURI.TXT')
 
+# MicroWeb and mTCP are under the GNU General Public License
+Copy-Item (Join-Path $root 'COPYING.md') (Join-Path $Out 'COPYING.TXT')
+
 $readme = @'
 MicroWeb Hangul support
 =======================
 
+*** HP 200LX: the only fonts needed are HAN1.FNT, HAN2.FNT and HAN3.FNT ***
+Keep them with MICROWEB.EXE and DEFAULT.DAT. HANCGA*.FNT, HANLOW*.FNT and the
+other .DAT files can be deleted.
+
 Hangul glyphs are read from these files next to MICROWEB.EXE:
 
-  HAN1.FNT  HAN2.FNT  HAN3.FNT        small, medium and large text
+  HAN1.FNT  HAN2.FNT  HAN3.FNT        small, medium and large text: HP 200LX,
+                                      VGA, EGA 640x350, Hercules, VESA
   HANCGA1-3.FNT                       used first in CGA 640x200, EGA 640x200,
                                       PC1512 and composite modes
   HANLOW1-3.FNT                       used first in 320x200 modes and HP 95LX
@@ -65,9 +78,25 @@ Keys: k shows the Hangul fonts in use, cache hits/misses per size, memory
       used and total time spent loading glyphs
       m shows the general memory report
 
+Program: GNU General Public License (see COPYING.TXT), source code at
+         https://github.com/e6a6/MicroWeb-kr
 Fonts: Galmuri by Lee Minseo, SIL Open Font License 1.1 (see GALMURI.TXT).
 '@
 Set-Content -Path (Join-Path $Out 'HANGUL.TXT') -Value ($readme -replace "`r?`n", "`r`n") -Encoding ascii -NoNewline
 
 $size = (Get-ChildItem -Recurse $Out | Measure-Object -Property Length -Sum).Sum
 "{0}  ({1:N0} KB)" -f $Out, ($size / 1KB)
+
+if ($Zip -ne '') {
+	if (Test-Path $Zip) { Remove-Item -Force $Zip }
+	# Not Compress-Archive: it writes paths with backslashes, which other unzip programs take for file names
+	Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+	$parent = (Split-Path -Parent (Resolve-Path $Out).Path).TrimEnd('\') + '\'
+	$archive = [IO.Compression.ZipFile]::Open($Zip, 'Create')
+	foreach ($file in Get-ChildItem -Recurse -File $Out) {
+		$entry = $file.FullName.Substring($parent.Length).Replace('\', '/')
+		[void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry)
+	}
+	$archive.Dispose()
+	"{0}  ({1:N0} KB)" -f $Zip, ((Get-Item $Zip).Length / 1KB)
+}

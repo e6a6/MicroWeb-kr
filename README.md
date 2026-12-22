@@ -119,11 +119,20 @@ TLS encryption is currently not supported which means that only HTTP servers can
 * Use the [FrogFind!](http://www.frogfind.com) web service to view a stripped down version of a site. If MicroWeb is redirected to an HTTPS site then it will generate a FrogFind link for your convenience.
 
 ## Getting started
-Pre-built binaries and FreeDOS boot disk images on the [original releases page](https://github.com/jhhoward/MicroWeb/releases) do not include the Korean support. To use this fork, build it as described below and copy these files to one directory:
-* `MICROWEB.EXE`
-* `CGA.DAT`, `EGA.DAT`, `DEFAULT.DAT` and `LOWRES.DAT`
-* the `HAN*.FNT` Hangul fonts
-* `HOME.HTM` (optional start page)
+Download the ZIP file from the [releases page](https://github.com/e6a6/MicroWeb-kr/releases), unpack it and copy the `MICROWEB` directory to your DOS machine. Then run `MICROWEB` in that directory. On an HP 200LX, `MICROWEB -video=b` skips the video mode menu.
+
+**HP 200LX: the only Hangul fonts you need are `HAN1.FNT`, `HAN2.FNT` and `HAN3.FNT`.** Together with `MICROWEB.EXE` and `DEFAULT.DAT` that is everything the program needs. You can delete `HANCGA*.FNT`, `HANLOW*.FNT` and the other `.DAT` files, which saves about 1.2 MB of the 2.4 MB.
+
+| Video mode | Hangul fonts | Data file |
+|---|---|---|
+| **HP 200LX (Palmtop CGA)**, VGA 640x480, 640x400, VESA | `HAN1.FNT` to `HAN3.FNT` | `DEFAULT.DAT` |
+| EGA 640x350, Hercules | `HAN1.FNT` to `HAN3.FNT` | `EGA.DAT` |
+| CGA 640x200, EGA 640x200, PC1512, composite CGA | `HANCGA1.FNT` to `HANCGA3.FNT` | `CGA.DAT` |
+| 320x200 (CGA 4 colours, VGA 256 colours), HP 95LX | `HANLOW1.FNT` to `HANLOW3.FNT` | `LOWRES.DAT` |
+
+`HOME.HTM` is the start page and the `PORTAL` directory is a sample site; both are optional.
+
+The FreeDOS boot disk images on the [original releases page](https://github.com/jhhoward/MicroWeb/releases) do not include the Korean support.
 
 ## Network setup
 MicroWeb uses Michael Brutman's [mTCP networking library](http://www.brutmanlabs.org/mTCP/) for the network stack. You will need a DOS packet driver relevant to your network interface. You can read more about configuring DOS networking [here](http://brutmanlabs.org/Dos_Networking/dos_networking.html)
@@ -159,11 +168,28 @@ MicroWeb-kr은 DOS용 웹 브라우저 [MicroWeb](https://github.com/jhhoward/Mi
 * **안정성**: 초기화되지 않은 값 때문에 실제 기기에서 시작할 때 멈추던 문제 등을 고쳤습니다.
 
 ### 실행
-빌드한 `MICROWEB.EXE`와 `.DAT` 파일 4개, `HAN*.FNT` 글꼴을 한 폴더에 넣고 실행합니다. HP 200LX에서는 다음과 같이 실행하면 화면 모드 선택을 건너뜁니다.
+[Releases](https://github.com/e6a6/MicroWeb-kr/releases)에서 ZIP 파일을 받아 풀고, `MICROWEB` 폴더를 DOS 기기에 복사한 뒤 그 폴더 안에서 `MICROWEB`을 실행합니다. HP 200LX에서는 다음과 같이 실행하면 화면 모드 선택을 건너뜁니다.
 
 ```
 MICROWEB -video=b
 ```
+
+### 필요한 파일
+> **HP 200LX에서 필요한 한글 글꼴은 `HAN1.FNT`, `HAN2.FNT`, `HAN3.FNT`뿐입니다.**
+> 여기에 `MICROWEB.EXE`와 `DEFAULT.DAT`만 있으면 실행됩니다. `HANCGA*.FNT`, `HANLOW*.FNT`와 나머지 `.DAT` 파일은 지워도 되며, 전체 2.4MB 중 약 1.2MB가 줄어듭니다.
+
+글꼴은 화면 모드에 따라 한 묶음만 쓰입니다. 쓰는 모드의 파일만 남기면 됩니다.
+
+| 화면 모드 | 한글 글꼴 | 데이터 파일 |
+|---|---|---|
+| **HP 200LX(Palmtop CGA)**, VGA 640x480, 640x400, VESA | `HAN1.FNT`~`HAN3.FNT` | `DEFAULT.DAT` |
+| EGA 640x350, Hercules | `HAN1.FNT`~`HAN3.FNT` | `EGA.DAT` |
+| 일반 CGA 640x200, EGA 640x200, PC1512, 컴포지트 CGA | `HANCGA1.FNT`~`HANCGA3.FNT` | `CGA.DAT` |
+| 320x200(CGA 4색, VGA 256색), HP 95LX | `HANLOW1.FNT`~`HANLOW3.FNT` | `LOWRES.DAT` |
+
+200LX도 CGA이지만 `HANCGA`를 쓰지 않습니다. `HANCGA`는 640x200 화면이 세로로 늘어나 보이는 일반 CGA 모니터에 맞춘 작은 글꼴입니다. 200LX 액정은 픽셀이 거의 정사각형이라 VGA와 같은 `HAN1`~`HAN3`이 맞습니다.
+
+`HOME.HTM`(시작 페이지)과 `PORTAL` 폴더(예제 사이트)는 없어도 됩니다.
 
 ### 한글 관련 옵션
 | 옵션 | 설명 |
@@ -176,7 +202,7 @@ MICROWEB -video=b
 | `-hgstore=#` | 한글 글꼴을 둘 곳: auto, file, xms, ems |
 
 ### 글꼴 바꾸기
-`HAN1.FNT`, `HAN2.FNT`, `HAN3.FNT`가 각각 작은, 중간, 큰 글자입니다. CGA 계열 모드는 `HANCGA1-3.FNT`를, 320x200 등 저해상도 모드는 `HANLOW1-3.FNT`를 먼저 찾습니다. BDF 글꼴을 변환해 바꿀 수 있으며, 방법은 [tools/hangul/README.md](tools/hangul/README.md)에 있습니다.
+`HAN1.FNT`, `HAN2.FNT`, `HAN3.FNT`가 각각 작은, 중간, 큰 글자입니다. `HANCGA1`~`3`과 `HANLOW1`~`3`도 순서가 같고, 이 파일이 없으면 `HAN1`~`HAN3`을 대신 씁니다. 화면 모드마다 쓰는 파일은 [필요한 파일](#필요한-파일)에 있습니다. BDF 글꼴을 변환해 바꿀 수 있으며, 방법은 [tools/hangul/README.md](tools/hangul/README.md)에 있습니다.
 
 ### 알려진 제한
 * 한자는 `?`로 표시됩니다.
