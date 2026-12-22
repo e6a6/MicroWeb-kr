@@ -338,14 +338,16 @@ void DrawSurface_1BPP::DrawString(DrawContext& context, Font* font, const char* 
 			{
 				uint8_t writeOffset = (uint8_t)(x) & 0x7;
 
+				uint8_t* rowPtr = VRAMptr;
+
 				if (glyphStyle & FontStyle::Italic)
 				{
-					writeOffset += (j < italicTwo) ? 2 : (j < italicOne) ? 1 : 0;
-				}
+					writeOffset += Font::GetItalicShift(j, italicTwo, italicOne);
 
-				// A lean past the end of the byte continues in the next one
-				uint8_t* rowPtr = VRAMptr + (writeOffset >> 3);
-				writeOffset &= 7;
+					// A lean past the end of the byte continues in the next one
+					rowPtr += writeOffset >> 3;
+					writeOffset &= 7;
+				}
 
 				uint8_t boldCarry = 0;
 
@@ -381,14 +383,16 @@ void DrawSurface_1BPP::DrawString(DrawContext& context, Font* font, const char* 
 			{
 				uint8_t writeOffset = (uint8_t)(x) & 0x7;
 
+				uint8_t* rowPtr = VRAMptr;
+
 				if (glyphStyle & FontStyle::Italic)
 				{
-					writeOffset += (j < italicTwo) ? 2 : (j < italicOne) ? 1 : 0;
-				}
+					writeOffset += Font::GetItalicShift(j, italicTwo, italicOne);
 
-				// A lean past the end of the byte continues in the next one
-				uint8_t* rowPtr = VRAMptr + (writeOffset >> 3);
-				writeOffset &= 7;
+					// A lean past the end of the byte continues in the next one
+					rowPtr += writeOffset >> 3;
+					writeOffset &= 7;
+				}
 
 				uint8_t boldCarry = 0;
 

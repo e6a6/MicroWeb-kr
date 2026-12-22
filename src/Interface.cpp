@@ -653,6 +653,7 @@ void AppInterface::SetTitle(const char* title)
 {
 	strncpy(titleBuffer, title, MAX_TITLE_LENGTH);
 	titleBuffer[MAX_TITLE_LENGTH - 1] = '\0';
+	Hangul::TrimPartialChar(titleBuffer);
 	Font* font = titleNode->GetStyleFont();
 	int titleWidth = font->CalculateWidth(titleBuffer, titleNode->GetStyle().fontStyle);
 	titleNode->anchor.x = Platform::video->screenWidth / 2 - titleWidth / 2;

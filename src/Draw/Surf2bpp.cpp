@@ -259,7 +259,7 @@ void DrawSurface_2BPP::DrawString(DrawContext& context, Font* font, const char* 
 			int rowX = x;
 			if (glyphStyle & FontStyle::Italic)
 			{
-				rowX += (j < italicTwo) ? 2 : (j < italicOne) ? 1 : 0;
+				rowX += Font::GetItalicShift(j, italicTwo, italicOne);
 			}
 
 			uint8_t* VRAMptr = lines[outY] + (rowX >> 2);

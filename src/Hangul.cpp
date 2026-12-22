@@ -52,6 +52,7 @@ static uint16_t ReadTicks()
 #define SLOT_REFERENCED 1
 #define SLOT_PINNED 2
 #define SLOT_CHUNK_SIZE 16384
+#define MIN_CACHE_SLOTS 16
 
 #define CP949_EXTENDED_LOW_ROWS 32
 #define CP949_EXTENDED_LOW_ROW_SIZE 178
@@ -109,6 +110,9 @@ struct HangulBinding
 static HangulFace faces[NUM_FONT_SIZES];
 static HangulBinding bindings[NUM_FONT_SIZES * 2];
 static HangulFace* sizeFaces[NUM_FONT_SIZES];
+
+// Text comes in runs of one font, so the last binding found is tried first
+static HangulBinding* lastBinding;
 
 // Problem to report once a page that uses Hangul has loaded
 static char warning[64];
@@ -264,23 +268,16 @@ long Hangul::DecodeToUnicode(const char* text, int& length)
 {
 	const char* next = text + 1;
 	uint8_t lead = (uint8_t)*text;
-
-	if (lead == HANGUL_LEAD_EXTENDED)
-	{
-		if ((uint8_t)next[0] < 0x80 || (uint8_t)next[1] < 0x80)
-		{
-			length = CharLength(text);
-			return -1;
-		}
-		length = 3;
-		return 0xac00 + ((((uint8_t)next[0] & 0x7f) << 7) | ((uint8_t)next[1] & 0x7f));
-	}
-
 	int glyph = DecodeGlyph(lead, next);
+
 	length = (int)(next - text);
 	if (glyph < 0)
 	{
 		return -1;
+	}
+	if (lead == HANGUL_LEAD_EXTENDED)
+	{
+		return 0xac00 + ((((uint8_t)text[1] & 0x7f) << 7) | ((uint8_t)text[2] & 0x7f));
 	}
 	if (glyph < NumKSSyllables)
 	{
@@ -525,7 +522,21 @@ bool Hangul::ContainsHangul(const char* text)
 	return false;
 }
 
-void Hangul::PercentEncode(const char* src, char* dest, int destSize, bool eucKR)
+void Hangul::TrimPartialChar(char* text)
+{
+	while (*text)
+	{
+		int length = CharLength(text);
+		if (IS_HANGUL_LEAD(*text) && !text[length] && length < (HANGUL_LEAD_EXTENDED == (uint8_t)*text ? 3 : 2))
+		{
+			*text = '\0';
+			return;
+		}
+		text += length;
+	}
+}
+
+void Hangul::PercentEncode(const char* src, char* dest, int destSize, bool eucKR, bool eucKRQuery)
 {
 	static const char hexDigits[] = "0123456789ABCDEF";
 	int outPos = 0;
@@ -534,6 +545,10 @@ void Hangul::PercentEncode(const char* src, char* dest, int destSize, bool eucKR
 	{
 		if (!IS_HANGUL_LEAD(*src))
 		{
+			if (*src == '?' && eucKRQuery)
+			{
+				eucKR = true;
+			}
 			dest[outPos++] = *src++;
 			continue;
 		}
@@ -682,7 +697,8 @@ static uint16_t LookupSlot(HangulFace& face, uint16_t glyph)
 	bool loaded = ReadRecord(face, glyph, face.slotData[slot]);
 	face.missTicks += (uint16_t)(ReadTicks() - startTicks);
 
-	if (!loaded)
+	uint8_t* record = face.slotData[slot];
+	if (!loaded || record[0] >= face.boxHeight || record[1] >= face.boxHeight)
 	{
 		face.slotFlags[slot] = 0;
 		return SLOT_NONE;
@@ -700,17 +716,36 @@ static void* AllocateFaceMemory(HangulFace& face, unsigned int size)
 	void* result = malloc(size);
 	if (result)
 	{
+		memset(result, 0, size);
 		face.memoryUsed += size;
 	}
 	return result;
 }
 
+static void FreeCache(HangulFace& face)
+{
+	if (face.slotData)
+	{
+		// Slots point into chunks, and the first slot of each chunk is what was allocated
+		uint16_t slotsPerChunk = SLOT_CHUNK_SIZE / face.slotSize;
+		for (uint16_t n = 0; n < face.numSlots; n += slotsPerChunk)
+		{
+			free(face.slotData[n]);
+		}
+	}
+	free(face.slotData);
+	free(face.slotKey);
+	free(face.slotNext);
+	free(face.slotFlags);
+	free(face.hashHead);
+}
+
 static bool AllocateCache(HangulFace& face)
 {
 	uint16_t numSlots = Hangul::config.cacheSlots;
-	if (numSlots < 16)
+	if (numSlots < MIN_CACHE_SLOTS)
 	{
-		numSlots = 16;
+		numSlots = MIN_CACHE_SLOTS;
 	}
 	if (numSlots > 4096)
 	{
@@ -737,7 +772,6 @@ static bool AllocateCache(HangulFace& face)
 	}
 
 	memset(face.slotKey, 0xff, numSlots * sizeof(uint16_t));
-	memset(face.slotFlags, 0, numSlots);
 	memset(face.hashHead, 0xff, hashSize * sizeof(uint16_t));
 
 	uint16_t slotsPerChunk = SLOT_CHUNK_SIZE / face.slotSize;
@@ -863,8 +897,19 @@ static bool LoadFace(HangulFace& face, const char* fileName)
 	face.recordSize = header[12] | (header[13] << 8);
 	face.slotSize = (face.recordSize + 1) & ~1;
 
-	if (face.numGlyphs < Hangul::ExtendedGlyphBase + (Hangul::NumSyllables - Hangul::NumKSSyllables) || !AllocateCache(face))
+	// Drawing trusts these, so turn down a damaged file here
+	if (!face.bitmapWidth || face.stride != (face.bitmapWidth + 7) >> 3 || !face.boxHeight || !face.advance
+		|| face.recordSize != 2 + face.stride * face.boxHeight || face.slotSize > SLOT_CHUNK_SIZE / MIN_CACHE_SLOTS
+		|| face.numGlyphs < Hangul::ExtendedGlyphBase + (Hangul::NumSyllables - Hangul::NumKSSyllables)
+		|| filelength(face.file) < HANGUL_HEADER_SIZE + (long)face.numGlyphs * face.recordSize)
 	{
+		close(face.file);
+		return false;
+	}
+
+	if (!AllocateCache(face))
+	{
+		FreeCache(face);
 		close(face.file);
 		return false;
 	}
@@ -929,8 +974,13 @@ static void PreloadFace(HangulFace& face)
 	}
 
 	// Load in file order so that the reads are sequential
-	static uint8_t wanted[(Hangul::NumKSSyllables + 7) / 8];
-	memset(wanted, 0, sizeof(wanted));
+	const unsigned int wantedSize = (Hangul::NumKSSyllables + 7) / 8;
+	uint8_t* wanted = (uint8_t*)malloc(wantedSize);
+	if (!wanted)
+	{
+		return;
+	}
+	memset(wanted, 0, wantedSize);
 	for (uint16_t n = 0; n < count; n++)
 	{
 		uint16_t glyph = hangulFrequent[n];
@@ -948,6 +998,7 @@ static void PreloadFace(HangulFace& face)
 			}
 		}
 	}
+	free(wanted);
 
 	face.hits = face.misses = face.missTicks = 0;
 }
@@ -1050,11 +1101,17 @@ const char* Hangul::TakeWarning()
 
 static HangulBinding* FindBinding(Font* font)
 {
+	if (lastBinding && lastBinding->font == font)
+	{
+		return lastBinding;
+	}
+
 	for (int n = 0; n < NUM_FONT_SIZES * 2; n++)
 	{
 		if (bindings[n].font == font && bindings[n].face)
 		{
-			return &bindings[n];
+			lastBinding = &bindings[n];
+			return lastBinding;
 		}
 	}
 	return NULL;

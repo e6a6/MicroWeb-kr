@@ -56,7 +56,19 @@ void StatusBarNode::SetStatus(Node* node, const char* message, StatusType type)
 	{
 		if (strncmp(message, data->messages[type].message, MAX_STATUS_BAR_MESSAGE_LENGTH))
 		{
-			strncpy(data->messages[type].message, message, MAX_STATUS_BAR_MESSAGE_LENGTH);
+			char* text = data->messages[type].message;
+			strncpy(text, message, MAX_STATUS_BAR_MESSAGE_LENGTH);
+			if (text[MAX_STATUS_BAR_MESSAGE_LENGTH - 1])
+			{
+				// Cut short, so it runs on into the dots at the end of the buffer. Turn any part
+				// of a Hangul character left before them into dots too
+				text[MAX_STATUS_BAR_MESSAGE_LENGTH] = '\0';
+				Hangul::TrimPartialChar(text);
+				for (int n = (int)strlen(text); n <= MAX_STATUS_BAR_MESSAGE_LENGTH; n++)
+				{
+					text[n] = '.';
+				}
+			}
 			node->Redraw();
 		}
 	}

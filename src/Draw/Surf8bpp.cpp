@@ -155,7 +155,6 @@ void DrawSurface_8BPP::DrawString(DrawContext& context, Font* font, const char* 
 		y += firstLine;
 	}
 
-
 	uint8_t italicTwo, italicOne;
 	Font::GetItalicRows(font->glyphHeight, italicTwo, italicOne);
 
@@ -214,7 +213,7 @@ void DrawSurface_8BPP::DrawString(DrawContext& context, Font* font, const char* 
 			{
 				if (glyphStyle & FontStyle::Italic)
 				{
-					for (uint8_t lean = (j < italicTwo) ? 2 : (j < italicOne) ? 1 : 0; lean; lean--)
+					for (uint8_t lean = Font::GetItalicShift(j, italicTwo, italicOne); lean; lean--)
 					{
 						++VRAMptr;
 					}

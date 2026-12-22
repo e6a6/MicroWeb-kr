@@ -19,26 +19,19 @@ void FormNode::AppendParameter(char* address, const char* name, const char* valu
 	if (!name)
 		return;
 
-	if (numParams == 0)
-	{
-		strncat(address, "?", bufferLength);
-	}
-	else
-	{
-		strncat(address, "&", bufferLength);
-	}
-	strncat(address, name, bufferLength);
-	strncat(address, "=", bufferLength);
+	// Hangul grows to up to nine characters a syllable, so a few fields can fill the address
+	size_t length = strlen(address);
+	if (length + strlen(name) + 3 > bufferLength)
+		return;
+
+	address[length++] = numParams == 0 ? '?' : '&';
+	strcpy(address + length, name);
+	strcat(address, "=");
 	if (value)
 	{
-		if (Hangul::ContainsHangul(value))
-		{
-			// Form values are sent in the page's charset
-			static char encodedValue[MAX_URL_LENGTH];
-			Hangul::PercentEncode(value, encodedValue, MAX_URL_LENGTH, App::Get().parser.GetTextEncoding() == TextEncoding::EUC_KR);
-			value = encodedValue;
-		}
-		strncat(address, value, bufferLength);
+		// Form values are sent in the page's charset. Text without Hangul is copied as it is
+		length = strlen(address);
+		Hangul::PercentEncode(value, address + length, (int)(bufferLength - length), App::Get().parser.GetTextEncoding() == TextEncoding::EUC_KR);
 	}
 	numParams++;
 
@@ -91,7 +84,9 @@ void FormNode::SubmitForm(Node* node)
 	FormNode::Data* data = static_cast<FormNode::Data*>(node);
 	App& app = App::Get();
 
-	URL address(app.ui.addressBarURL);
+	// Static as a POST reads its parameters from here after this has returned
+	static URL address;
+	address = app.ui.addressBarURL;
 	if (data->action)
 	{
 		if (!strcmp(data->action, "download://"))
@@ -142,7 +137,7 @@ void FormNode::SubmitForm(Node* node)
 	{
 		static HTTPOptions postOptions;
 
-		postOptions.contentData = paramStart + 1;
+		postOptions.contentData = numParams ? paramStart + 1 : paramStart;
 		postOptions.keepAlive = false;
 		postOptions.headerParams = NULL;
 		postOptions.postContentType = "application/x-www-form-urlencoded";

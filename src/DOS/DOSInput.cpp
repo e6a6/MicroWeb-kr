@@ -23,6 +23,7 @@
 #include "../DataPack.h"
 #include "../Draw/Surface.h"
 #include "../VidModes.h"
+#include "../Hangul.h"
 
 void DOSInputDriver::Init()
 {
@@ -239,7 +240,7 @@ InputButtonCode DOSInputDriver::GetKeyPress()
 		{
 			rightAltUsed = false;
 		}
-		else if (!rightAltUsed)
+		else if (!rightAltUsed && Hangul::config.enabled)
 		{
 			return KEYCODE_HANGUL_TOGGLE;
 		}
@@ -254,7 +255,7 @@ InputButtonCode DOSInputDriver::GetKeyPress()
 		}
 		rightAltUsed = true;
 
-		if (keyPress == ' ' && (BIOS_SHIFT_FLAGS & SHIFT_FLAGS_SHIFT))
+		if (keyPress == ' ' && (BIOS_SHIFT_FLAGS & SHIFT_FLAGS_SHIFT) && Hangul::config.enabled)
 		{
 			return KEYCODE_HANGUL_TOGGLE;
 		}

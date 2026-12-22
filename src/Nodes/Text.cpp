@@ -216,7 +216,14 @@ void TextElement::GenerateLayout(Layout& layout, Node* node)
 
 			if (isEnd)
 			{
-				break;
+				if (!cannotFit || nextIndex == emitStartPosition || !text[nextIndex])
+				{
+					break;
+				}
+
+				// The last character didn't fit, so go over it again to emit what is left on the next line
+				width -= glyphWidth;
+				charIndex -= charLength;
 			}
 
 			lastBreakPoint = 0;

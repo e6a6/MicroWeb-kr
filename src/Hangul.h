@@ -84,8 +84,12 @@ public:
 	static int PreviousCharPosition(const char* text, int position);
 	static bool ContainsHangul(const char* text);
 
-	// Copies src to dest, percent-encoding Hangul as UTF-8 or EUC-KR
-	static void PercentEncode(const char* src, char* dest, int destSize, bool eucKR);
+	// Drops a sequence at the end of text that was cut short when text was copied into a buffer
+	static void TrimPartialChar(char* text);
+
+	// Copies src to dest, percent-encoding Hangul as UTF-8, or as EUC-KR when eucKR is set.
+	// With eucKRQuery the switch to EUC-KR happens at the ? of a URL
+	static void PercentEncode(const char* src, char* dest, int destSize, bool eucKR, bool eucKRQuery = false);
 
 	static void GenerateStatusReport(char* outString, int size);
 };

@@ -75,6 +75,12 @@ struct Font
 		onePixel = italicLean >= 2 ? (height * 2) / 3 : italicLean ? height >> 1 : 0;
 	}
 
+	// Pixels that a row of an italic glyph shifts right, given the limits from GetItalicRows
+	static inline uint8_t GetItalicShift(uint8_t row, uint8_t twoPixels, uint8_t onePixel)
+	{
+		return row < twoPixels ? 2 : row < onePixel ? 1 : 0;
+	}
+
 	// Used by the draw surfaces: looks up the glyph for c, consuming any trail bytes from text.
 	// style may have bold/italic removed for glyphs that should not be synthesised
 	inline Glyph* FetchGlyph(unsigned char c, const char*& text, uint8_t*& data, FontStyle::Type& style, uint8_t& advance);

@@ -135,7 +135,8 @@ public static class MwWin {
 	[StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
 }
 '@
-	# Window and PrintWindow coordinates both stay in the same (unscaled) units without DPI awareness
+	# Without this a scaled display reports a smaller window than PrintWindow draws and the picture is cut off
+	[MwWin]::SetProcessDPIAware() | Out-Null
 	# Keys are typed inside the emulator by AUTOTYPE, so nothing here needs the window in front
 	$typing = if ($Keys.Count -gt 0) { [int]($Keys.Count * 0.6) + 1 + $KeyWait } else { 0 }
 	Start-Sleep -Seconds ($Wait + $typing)

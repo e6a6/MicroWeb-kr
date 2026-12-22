@@ -107,6 +107,7 @@ TextFieldNode::Data* TextFieldNode::Construct(Allocator& allocator, const char* 
 		{
 			strncpy(buffer, inValue, DEFAULT_TEXT_FIELD_BUFFER_SIZE);
 			buffer[DEFAULT_TEXT_FIELD_BUFFER_SIZE - 1] = '\0';
+			Hangul::TrimPartialChar(buffer);
 		}
 		else
 		{
@@ -385,23 +386,14 @@ int TextFieldNode::GetBufferPixelWidth(Node* node, int start, int end)
 	Font* font = node->GetStyleFont();
 	int x = 0;
 
-	int n = 0;
+	// start is always the first byte of a character
+	int n = start;
 	while (n < end && data->buffer[n])
 	{
 		int length;
 		int charWidth = font->GetCharWidth(data->buffer + n, length);
 
-		if (n >= start)
-		{
-			if (data->isPassword)
-			{
-				x += font->GetGlyphWidth(PASSWORD_CHARACTER);
-			}
-			else
-			{
-				x += charWidth;
-			}
-		}
+		x += data->isPassword ? font->GetGlyphWidth(PASSWORD_CHARACTER) : charWidth;
 		n += length;
 	}
 
@@ -476,13 +468,17 @@ void TextFieldNode::RedrawModified(Node* node, int position)
 	DrawContext context;
 	uint8_t textColour = Platform::video->colourScheme.textColour;
 	uint8_t clearColour = Platform::video->colourScheme.pageColour;
-	context.clipRight = node->anchor.x + node->size.x - 2;
 
 	int drawPosition = GetBufferPixelWidth(node, shiftPosition, position) + LEFT_PADDING;
 	int clearWidth = node->size.x - 2 - drawPosition;
 	drawPosition += node->anchor.x;
 
 	App::Get().pageRenderer.GenerateDrawContext(context, node);
+	int clipRight = node->anchor.x + node->size.x - 2 + context.drawOffsetX;
+	if (context.clipRight > clipRight)
+	{
+		context.clipRight = clipRight;
+	}
 
 	Platform::input->HideMouse();
 	context.surface->FillRect(context, drawPosition, node->anchor.y + 2, clearWidth, node->size.y - 4, clearColour);
@@ -518,11 +514,13 @@ void TextFieldNode::ShiftIntoView(Node* node)
 		int cursorEnd = cursorPosition + composeLength;
 		int cursorPixelPosition = GetBufferPixelWidth(node, shiftPosition, cursorEnd);
 
-		while (cursorPixelPosition > node->size.x - 4 && shiftPosition < cursorPosition)
+		// Keeps the cursor and the last character inside the border drawn around a focused field
+		while (cursorPixelPosition > node->size.x - LEFT_PADDING - 3 && shiftPosition < cursorPosition)
 		{
+			int next = shiftPosition + Hangul::CharLength(data->buffer + shiftPosition);
 			needsRedraw = true;
-			shiftPosition += Hangul::CharLength(data->buffer + shiftPosition);
-			cursorPixelPosition = GetBufferPixelWidth(node, shiftPosition, cursorEnd);
+			cursorPixelPosition -= GetBufferPixelWidth(node, shiftPosition, next);
+			shiftPosition = next;
 		}
 	}
 
@@ -597,6 +595,13 @@ bool TextFieldNode::HandleHangulKey(Node* node, InputButtonCode key)
 		if (!composer.Backspace())
 		{
 			return false;
+		}
+		// What is left can take a byte more than before (see Font.h), so in a full field take off more
+		char remaining[4];
+		int otherLength = (int)strlen(data->buffer) - composeLength;
+		while (otherLength + composer.Encode(remaining) >= data->bufferSize)
+		{
+			composer.Backspace();
 		}
 		UpdateComposition(node, NULL, 0);
 		return true;

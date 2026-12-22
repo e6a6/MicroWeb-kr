@@ -339,28 +339,9 @@ void App::Run(int argc, char* argv[])
 // Hangul in a URL is sent percent-encoded: UTF-8 in the path, the current page's charset in the query
 static const char* EncodeHangulURL(const char* targetURL)
 {
-	static char encoded[MAX_URL_LENGTH];
-	static char path[MAX_URL_LENGTH];
-	const char* query = strchr(targetURL, '?');
-	bool eucKRQuery = App::Get().parser.GetTextEncoding() == TextEncoding::EUC_KR;
-
-	if (!query || !eucKRQuery)
-	{
-		Hangul::PercentEncode(targetURL, encoded, MAX_URL_LENGTH, false);
-		return encoded;
-	}
-
-	int pathLength = (int)(query - targetURL);
-	if (pathLength >= MAX_URL_LENGTH)
-	{
-		pathLength = MAX_URL_LENGTH - 1;
-	}
-	memcpy(path, targetURL, pathLength);
-	path[pathLength] = '\0';
-
-	Hangul::PercentEncode(path, encoded, MAX_URL_LENGTH, false);
-	int encodedLength = (int)strlen(encoded);
-	Hangul::PercentEncode(query, encoded + encodedLength, MAX_URL_LENGTH - encodedLength, true);
+	// Encoding makes it longer, so leave room for LoadTask::Load to put http:// in front
+	static char encoded[MAX_URL_LENGTH - 7];
+	Hangul::PercentEncode(targetURL, encoded, sizeof(encoded), false, App::Get().parser.GetTextEncoding() == TextEncoding::EUC_KR);
 	return encoded;
 }
 
