@@ -52,7 +52,10 @@ static uint16_t ReadTicks()
 #define SLOT_REFERENCED 1
 #define SLOT_PINNED 2
 #define SLOT_CHUNK_SIZE 16384
-#define MIN_CACHE_SLOTS 16
+
+// What a cache slot takes in all three sizes together, and what to leave for the image decoder and pages
+#define CACHE_SLOT_COST 110
+#define CACHE_RESERVE_KB 128
 
 #define CP949_EXTENDED_LOW_ROWS 32
 #define CP949_EXTENDED_LOW_ROW_SIZE 178
@@ -118,7 +121,7 @@ static HangulBinding* lastBinding;
 static char warning[64];
 static bool hangulSeen;
 
-Hangul::Config Hangul::config = { true, Hangul::BoldSmear, Hangul::StoreAuto, 128, 0 };
+Hangul::Config Hangul::config = { true, Hangul::BoldSmear, Hangul::StoreAuto, Hangul::DefaultCacheSlots, 0 };
 
 bool Hangul::ParseArgument(const char* arg)
 {
@@ -128,7 +131,8 @@ bool Hangul::ParseArgument(const char* arg)
 	}
 	else if (!strnicmp(arg, "-hgcache=", 9))
 	{
-		config.cacheSlots = (uint16_t)atoi(arg + 9);
+		long slots = atol(arg + 9);
+		config.cacheSlots = slots < 0 ? 0 : slots > 0xffff ? 0xffff : (uint16_t)slots;
 	}
 	else if (!strnicmp(arg, "-hgpre=", 7))
 	{
@@ -743,15 +747,6 @@ static void FreeCache(HangulFace& face)
 static bool AllocateCache(HangulFace& face)
 {
 	uint16_t numSlots = Hangul::config.cacheSlots;
-	if (numSlots < MIN_CACHE_SLOTS)
-	{
-		numSlots = MIN_CACHE_SLOTS;
-	}
-	if (numSlots > 4096)
-	{
-		numSlots = 4096;
-	}
-
 	uint16_t hashSize = 16;
 	while (hashSize < numSlots)
 	{
@@ -899,7 +894,7 @@ static bool LoadFace(HangulFace& face, const char* fileName)
 
 	// Drawing trusts these, so turn down a damaged file here
 	if (!face.bitmapWidth || face.stride != (face.bitmapWidth + 7) >> 3 || !face.boxHeight || !face.advance
-		|| face.recordSize != 2 + face.stride * face.boxHeight || face.slotSize > SLOT_CHUNK_SIZE / MIN_CACHE_SLOTS
+		|| face.recordSize != 2 + face.stride * face.boxHeight || face.slotSize > SLOT_CHUNK_SIZE / Hangul::MinCacheSlots
 		|| face.numGlyphs < Hangul::ExtendedGlyphBase + (Hangul::NumSyllables - Hangul::NumKSSyllables)
 		|| filelength(face.file) < HANGUL_HEADER_SIZE + (long)face.numGlyphs * face.recordSize)
 	{
@@ -1003,6 +998,40 @@ static void PreloadFace(HangulFace& face)
 	face.hits = face.misses = face.missTicks = 0;
 }
 
+// Brings -hgcache into range, and lowers it further when memory is short. Returns true if it changed
+static bool LimitCacheSlots()
+{
+	uint16_t requested = Hangul::config.cacheSlots;
+	uint16_t slots = requested;
+
+	if (slots < Hangul::MinCacheSlots)
+	{
+		slots = Hangul::MinCacheSlots;
+	}
+	if (slots > Hangul::MaxCacheSlots)
+	{
+		slots = Hangul::MaxCacheSlots;
+	}
+
+#ifdef __DOS__
+	if (slots > Hangul::DefaultCacheSlots)
+	{
+		long spare = (MemoryManager::GetConventionalMemoryAvailableKB() - CACHE_RESERVE_KB) * 1024L;
+		if (spare < (long)slots * CACHE_SLOT_COST)
+		{
+			slots = spare > 0 ? (uint16_t)(spare / CACHE_SLOT_COST) : 0;
+			if (slots < Hangul::DefaultCacheSlots)
+			{
+				slots = Hangul::DefaultCacheSlots;
+			}
+		}
+	}
+#endif
+
+	Hangul::config.cacheSlots = slots;
+	return slots != requested;
+}
+
 void Hangul::Init()
 {
 	if (!config.enabled)
@@ -1013,6 +1042,7 @@ void Hangul::Init()
 	// Modes with their own small Latin fonts look for their own Hangul files first
 	const char* packPrefix = Assets.packLetter == 'C' ? "HANCGA" : Assets.packLetter == 'L' ? "HANLOW" : NULL;
 	int numLoaded = 0;
+	bool cacheLimited = LimitCacheSlots();
 
 	for (int size = 0; size < NUM_FONT_SIZES; size++)
 	{
@@ -1068,6 +1098,11 @@ void Hangul::Init()
 				break;
 			}
 		}
+	}
+
+	if (cacheLimited && !warning[0])
+	{
+		snprintf(warning, sizeof(warning), "Hangul: using -hgcache=%u (%d-%d, less if memory is low)", config.cacheSlots, MinCacheSlots, MaxCacheSlots);
 	}
 
 	for (int size = 0; size < NUM_FONT_SIZES; size++)

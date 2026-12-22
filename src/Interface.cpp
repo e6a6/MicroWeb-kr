@@ -689,8 +689,15 @@ bool AppInterface::FocusNode(Node* node)
 {
 	if (node != focusedNode)
 	{
+		// Links invert what is on screen, so parts that a scroll left to be drawn later must be there first
+		if (node)
+		{
+			app.pageRenderer.FlushNode(node);
+		}
+
 		if (focusedNode)
 		{
+			app.pageRenderer.FlushNode(focusedNode);
 			focusedNode->Handler().HandleEvent(focusedNode, Event(app, Event::Unfocus));
 		}
 

@@ -74,6 +74,9 @@ public:
 
 	void InvertNode(Node* node);
 
+	// Draws what is still queued for a node and its children right away
+	void FlushNode(Node* node);
+
 	int GetVisiblePageHeight() { return visiblePageHeight; }
 	bool IsRendering() { return renderQueue.Size() > 0; }
 

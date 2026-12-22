@@ -9,6 +9,7 @@
 
 #define GIF_INTERLACE_BIT 0x40
 #define GIF_LINE_BUFFER_MAX_SIZE 640
+#define GIF_CODE_STACK_SIZE 1024
 
 class GifDecoder : public ImageDecoder
 {
@@ -91,6 +92,7 @@ private:
 	uint8_t lzwCodeSize;
 	
 	DictionaryEntry dictionary[GIF_MAX_DICTIONARY_ENTRIES];
+	uint8_t codeStack[GIF_CODE_STACK_SIZE];		// Too big for the 2K program stack
 
 //	union
 	//{

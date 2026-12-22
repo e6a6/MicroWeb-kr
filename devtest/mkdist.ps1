@@ -51,7 +51,8 @@ Options (anywhere on the command line):
   -italic=N        italic lean for all text: 0 none, 1 one pixel, 2 two pixels
                    (default 2)
   -hgbold=none     draw Hangul without bold (default smears like Latin text)
-  -hgcache=N       glyphs kept in memory per size (default 128)
+  -hgcache=N       glyphs kept in memory per size: 16-1024, default 128;
+                   100 take about 11K, lowered when memory is short
   -hgpre=N         load the N most common syllables at start-up (0-281)
   -hgstore=MODE    auto, file, xms or ems: where KS X 1001 glyphs are kept
   -nohangul        do not load Hangul fonts

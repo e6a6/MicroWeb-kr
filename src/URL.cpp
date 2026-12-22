@@ -128,6 +128,11 @@ const URL& URL::GenerateFromRelative(const char* baseURL, const char* relativeUR
 		if (baseProtocolLocation)
 		{
 			lastSlashPos = strrchr(baseProtocolLocation + 3, '/');
+			if (!lastSlashPos && !strnicmp(baseURL, "file://", 7))
+			{
+				// A file in the current directory, so what follows file:// is its name and not a host
+				lastSlashPos = baseProtocolLocation + 2;
+			}
 		}
 		else
 		{

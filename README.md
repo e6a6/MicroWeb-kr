@@ -105,7 +105,7 @@ You can use a URL as an argument to load a specific page on startup. This can al
 | -italic=N | Italic lean for all text: 0 none, 1 one pixel, 2 two pixels (default)
 | -nohangul | Do not load Hangul fonts, saves memory
 | -hgbold=none | Draw Hangul without bold
-| -hgcache=N | Hangul glyphs kept in memory for each size (default 128)
+| -hgcache=N | Hangul glyphs kept in memory for each size: 16-1024, default 128. Every 100 take about 11 KB, and the number is lowered when memory is short
 | -hgpre=N  | Load the N most common syllables at start-up (0-281)
 | -hgstore=# | Where Hangul glyphs are kept: auto, file, xms or ems
  
@@ -171,7 +171,7 @@ MICROWEB -video=b
 | `-nohangul` | 한글 글꼴을 읽지 않아 메모리를 아낍니다 |
 | `-italic=N` | 모든 글자의 기울임 정도: 0 없음, 1, 2(기본) |
 | `-hgbold=none` | 한글은 굵게 그리지 않습니다 |
-| `-hgcache=N` | 크기마다 메모리에 둘 한글 글자 수(기본 128) |
+| `-hgcache=N` | 크기마다 메모리에 둘 한글 글자 수: 16-1024, 기본 128. 100개마다 약 11KB를 쓰고, 메모리가 모자라면 자동으로 줄입니다 |
 | `-hgpre=N` | 자주 쓰는 글자 N개를 시작할 때 미리 읽습니다(0-281) |
 | `-hgstore=#` | 한글 글꼴을 둘 곳: auto, file, xms, ems |
 

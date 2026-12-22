@@ -21,7 +21,6 @@ from PIL import Image, ImageChops  # noqa: E402
 EXPECTED = os.path.join(HERE, 'expected')
 JOBS = 2                # leaves the PC usable
 MIN_STACK = 500         # bytes of the 2 KB stack that must never have been used
-LOW_STACK = {'home': 150}   # pages with GIFs: the decoder keeps 1 KB on the stack (Gif.cpp)
 
 
 def folder(host, dos=''):
@@ -59,6 +58,9 @@ TESTS = {
              key('Enter'), loaded(), snap('sent')]),
     'bigform': (dict(page('BIGFORM.HTM'), **page('RESULT.HTM')), 'BIGFORM.HTM',
                 [loaded(), snap('form'), key('Tab'), key('Tab'), key('Tab'), key('Enter'), loaded(), snap('sent')] + MEMORY),
+    'amp': (page('AMP.HTM'), 'AMP.HTM', [loaded(), snap('top')]),
+    # Links that Tab scrolls into view
+    'tab': (folder('examples/portal'), 'INDEX.HTM', [loaded()] + [key('Tab')] * 24 + [shot('down')] + [key('Shift+Tab')] * 14 + [shot('up'), key('Enter'), loaded(), snap('news')]),
     'menu': (page('SAMPLE.HTM'), 'SAMPLE.HTM',
              [loaded(), key('F10'), shot('file'), key('Right'), key('Right'), shot('view'), key('Esc'), shot('closed'),
               key('F8'), loaded(), snap('larger'), key('F7'), loaded(), key('F7'), loaded(), snap('smaller'), key('F8'), loaded(),
@@ -103,7 +105,7 @@ def run(test, update, program):
     if 'memory' in result.status:
         report = result.status['memory'][0]
         m = re.search(r'Err:(\d+) Stack:(\d+)/', report)
-        if not m or m.group(1) != '0' or int(m.group(2)) < LOW_STACK.get(test, MIN_STACK):
+        if not m or m.group(1) != '0' or int(m.group(2)) < MIN_STACK:
             problems.append('memory report: ' + report)
     return test, result, names, problems
 

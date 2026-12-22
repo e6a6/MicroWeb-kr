@@ -59,7 +59,7 @@ static const char __based(__segname("_CODE")) helpPage[] =
 	"<b>-italic=N</b> Italic lean 0-2<br>"
 	"<b>-nohangul</b> Do not load Hangul fonts<br>"
 	"<b>-hgbold=none</b> Hangul without bold<br>"
-	"<b>-hgcache=N</b> Hangul glyphs cached per size<br>"
+	"<b>-hgcache=N</b> Hangul glyphs cached per size (16-1024, default 128)<br>"
 	"<b>-hgpre=N</b> Preload common syllables (0-281)<br>"
 	"<b>-hgstore=auto|file|xms|ems</b> Where Hangul glyphs are kept<br>"
 	"</body></html>";

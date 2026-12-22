@@ -46,6 +46,13 @@ public:
 		StoreEMS
 	};
 
+	enum
+	{
+		MinCacheSlots = 16,
+		DefaultCacheSlots = 128,
+		MaxCacheSlots = 1024		// About 110K for the three sizes
+	};
+
 	struct Config
 	{
 		bool enabled;

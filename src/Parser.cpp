@@ -980,14 +980,18 @@ void HTMLParser::ParseChar(char c)
 		break;
 			
 		case ParseAmpersandEscape:
-		AppendTextBuffer(c);
-		if(c == ';' || IsWhiteSpace(c))
+		if (c != '<')
+		{
+			AppendTextBuffer(c);
+		}
+		if(c == ';' || c == '<' || IsWhiteSpace(c))
 		{
 			textBuffer[textBufferSize] = '\0';
 			ReplaceAmpersandEscapeSequences(textBuffer + escapeSequenceStartIndex, false);
 			textBufferSize = strlen(textBuffer + escapeSequenceStartIndex) + escapeSequenceStartIndex;
 
-			parseState = ParseText;
+			// A plain & as in R&D</p> ends at the tag
+			parseState = c == '<' ? ParsePossibleTag : ParseText;
 		}
 		break;
 

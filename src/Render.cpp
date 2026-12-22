@@ -589,6 +589,40 @@ void PageRenderer::MarkPageLayoutComplete()
 	}
 }
 
+void PageRenderer::FlushNode(Node* node)
+{
+	// Items are drawn in order, so everything queued before the node goes first
+	int count = 0;
+	for (int i = renderQueue.head; i < renderQueue.tail; i++)
+	{
+		Node* queued = renderQueue.items[i].node;
+		if (queued == node || queued->IsChildOf(node))
+		{
+			count = i + 1 - renderQueue.head;
+		}
+	}
+
+	if (!count || isPaused)
+	{
+		return;
+	}
+
+	DrawContext itemContext;
+	InitContext(itemContext);
+	itemContext.drawOffsetX = -app.ui.GetScrollPositionX();
+	itemContext.drawOffsetY = GetDrawOffsetY();
+
+	Platform::input->HideMouse();
+	while (count--)
+	{
+		RenderQueue::Item* item = renderQueue.Dequeue();
+		itemContext.clipTop = item->upperClip;
+		itemContext.clipBottom = item->lowerClip;
+		item->node->Handler().Draw(itemContext, item->node);
+	}
+	Platform::input->ShowMouse();
+}
+
 void PageRenderer::InvertNode(Node* node)
 {
 	Platform::input->HideMouse();

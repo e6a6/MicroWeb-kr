@@ -375,17 +375,16 @@ void GifDecoder::Process(uint8_t* data, size_t dataLength)
 							prev = code;
 							
 							{
-								uint8_t stack[1024];
 								int stackSize = 0;
 								
 								while(code != -1)
 								{
-									if (stackSize >= 1024)
+									if (stackSize >= GIF_CODE_STACK_SIZE)
 									{
 										Platform::FatalError("Stack overflow in GIF decoding");
 									}
 
-									stack[stackSize++] = dictionary[code].byte;
+									codeStack[stackSize++] = dictionary[code].byte;
 									//DEBUG_MESSAGE(" value: %x\n", dictionary[code].byte);
 
 									code = dictionary[code].prev;
@@ -395,7 +394,7 @@ void GifDecoder::Process(uint8_t* data, size_t dataLength)
 								{
 									if (lineBufferSkipCount == lineBufferDivider - 1)
 									{
-										lineBuffer[lineBufferSize++] = stack[stackSize - 1];
+										lineBuffer[lineBufferSize++] = codeStack[stackSize - 1];
 										lineBufferSkipCount = 0;
 									}
 									else

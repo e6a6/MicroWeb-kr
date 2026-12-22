@@ -345,6 +345,15 @@ static const char* EncodeHangulURL(const char* targetURL)
 	return encoded;
 }
 
+// Text from the address bar can fill the whole buffer, so the end is cut off to make room for the protocol
+static void SetURLWithProtocol(URL& url, const char* protocol, const char* address)
+{
+	int length = (int)strlen(protocol);
+	strcpy(url.url, protocol);
+	strncpy(url.url + length, address, MAX_URL_LENGTH - 1 - length);
+	url.url[MAX_URL_LENGTH - 1] = '\0';
+}
+
 void LoadTask::Load(HTTPRequest::RequestType requestType, const char* targetURL, HTTPOptions* options)
 {
 	Stop();
@@ -387,8 +396,7 @@ void LoadTask::Load(HTTPRequest::RequestType requestType, const char* targetURL,
 		if (fs)
 		{
 			// Local file exists, prepend with file:// protocol
-			strcpy(url.url, "file://");
-			strcpy(url.url + 7, targetURL);
+			SetURLWithProtocol(url, "file://", targetURL);
 		}
 		else
 		{
@@ -402,8 +410,7 @@ void LoadTask::Load(HTTPRequest::RequestType requestType, const char* targetURL,
 			{
 				// Assume this should be http://
 				type = LoadTask::RemoteFile;
-				strcpy(url.url, "http://");
-				strcpy(url.url + 7, targetURL);
+				SetURLWithProtocol(url, "http://", targetURL);
 			}
 		}
 	}
@@ -642,7 +649,6 @@ void App::ShowErrorPage(const char* message)
 }
 
 static const char* frogFindURL = "http://frogfind.com/read.php?a=";
-#define FROG_FIND_URL_LENGTH 31
 
 void App::ShowNoHTTPSPage()
 {
@@ -654,8 +660,7 @@ void App::ShowNoHTTPSPage()
 
 	StopLoad();
 
-	page.pageURL = frogFindURL;
-	strncpy(page.pageURL.url + FROG_FIND_URL_LENGTH, pageLoadTask.GetURL(), MAX_URL_LENGTH - FROG_FIND_URL_LENGTH);
+	SetURLWithProtocol(page.pageURL, frogFindURL, pageLoadTask.GetURL());
 
 	parser.Write("<html>");
 	parser.Write("<h1>HTTPS unsupported</h1>");
