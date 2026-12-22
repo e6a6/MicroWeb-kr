@@ -1,5 +1,17 @@
-# MicroWeb DOS web browser
-MicroWeb is a web browser for DOS that runs as a 16-bit real mode application and is designed to run on minimal hardware.
+# MicroWeb-kr
+MicroWeb-kr is a fork of [MicroWeb](https://github.com/jhhoward/MicroWeb) by James Howard, a web browser for DOS that runs as a 16-bit real mode application and is designed to run on minimal hardware. This fork adds Korean (Hangul) display and input and keeps the original minimum requirements.
+
+It is tested mainly on a real HP 200LX. Other video modes have mostly been checked in DOSBox-X.
+
+[한국어 안내](#한국어-안내)
+
+## What this fork adds
+* Korean pages in UTF-8, EUC-KR and CP949, covering all 11,172 modern Hangul syllables
+* Korean input (2-beolsik) in the address bar and form fields
+* Replaceable bitmap Hangul fonts in three sizes, with separate sets for CGA and low resolution modes
+* Menu bar, built in help page, start page and adjustable text size
+* Italic lean setting, and options can be placed before or after the URL
+* Fixes for uninitialised values that could freeze real hardware at start-up, and for the last word of a paragraph going missing
 
 ![Screenshot](screenshot.gif)
 
@@ -18,6 +30,8 @@ To run you will need:
 * No CSS or Javascript
 * Large or complex pages may be truncated if there is not enough RAM available
 * Mouse cursor is currently not visible in Hercules mode
+* Hanja (Chinese characters) are shown as `?`
+* Korean pages that do not declare their character set are not detected automatically
 
 ## Keyboard shortcuts
 | Key				           | Shortcut                                                                    |
@@ -30,12 +44,14 @@ To run you will need:
 | F5                | Reload page                                                                 |
 | F6 / Ctrl+L       | Focus address bar                                                           |
 | F7 / F8 or - / +  | Smaller / larger page text                                                  |
+| Shift+Space / right Alt | Switch between Hangul and English input                               |
 | Tab / Shift+Tab   | Cycle through selectable page elements                                      |
 | Enter             | Follow link / press button                                                  |
 | Cursor up/down    | Scroll page                                                                 |
 | Page up/down      | Scroll page in large increments                                             |
 | Home              | Jump to start of page                                                       |
 | End               | Jump to end of page                                                         |
+| m / k             | Show memory use / Hangul font and cache information                         |
 
 ## Supported video modes
 MicroWeb supports a wide range of different video modes. You will be asked on startup to select a mode and one will be suggested based on your detected hardware.
@@ -67,6 +83,12 @@ You can use a URL as an argument to load a specific page on startup. This can al
 | -noimages | Disables image decoders - useful for very low memory setups
 | -useswap  | Experimental disk swapping mode to increase available memory
 | -video=#  | Skip the video mode selection menu and choose a mode ahead of time, e.g. -video=a
+| -italic=N | Italic lean for all text: 0 none, 1 one pixel, 2 two pixels (default)
+| -nohangul | Do not load Hangul fonts, saves memory
+| -hgbold=none | Draw Hangul without bold
+| -hgcache=N | Hangul glyphs kept in memory for each size (default 128)
+| -hgpre=N  | Load the N most common syllables at start-up (0-281)
+| -hgstore=# | Where Hangul glyphs are kept: auto, file, xms or ems
  
 Without a URL, MicroWeb opens HOME.HTM from the current directory or the directory of MICROWEB.EXE. Edit it to make your own start page.
 
@@ -78,7 +100,11 @@ TLS encryption is currently not supported which means that only HTTP servers can
 * Use the [FrogFind!](http://www.frogfind.com) web service to view a stripped down version of a site. If MicroWeb is redirected to an HTTPS site then it will generate a FrogFind link for your convenience.
 
 ## Getting started
-Check out the [releases page](https://github.com/jhhoward/MicroWeb/releases) which will include a pre-built binary. Also available are FreeDOS boot disk images for 360K and 720K floppies, which are configured to work with a NE2000 network adapter. These boot images can be used in an emulator such as [PCem](https://pcem-emulator.co.uk/).
+Pre-built binaries and FreeDOS boot disk images on the [original releases page](https://github.com/jhhoward/MicroWeb/releases) do not include the Korean support. To use this fork, build it as described below and copy these files to one directory:
+* `MICROWEB.EXE`
+* `CGA.DAT`, `EGA.DAT`, `DEFAULT.DAT` and `LOWRES.DAT`
+* the `HAN*.FNT` Hangul fonts
+* `HOME.HTM` (optional start page)
 
 ## Network setup
 MicroWeb uses Michael Brutman's [mTCP networking library](http://www.brutmanlabs.org/mTCP/) for the network stack. You will need a DOS packet driver relevant to your network interface. You can read more about configuring DOS networking [here](http://brutmanlabs.org/Dos_Networking/dos_networking.html)
@@ -87,3 +113,51 @@ MicroWeb uses Michael Brutman's [mTCP networking library](http://www.brutmanlabs
 To build you will need the [OpenWatcom 1.9 C++ compiler](https://sourceforge.net/projects/openwatcom/files/open-watcom-1.9/). 
 Use OpenWatcom's wmake to build the makefile in the project/DOS folder. Currently only builds in a Windows environment.
 
+The Hangul fonts are generated with Python 3 from the BDF files in `tools/hangul/fonts`. Run this in the root of the repository:
+
+```
+python tools/hangul/hgfont.py --defaults
+```
+
+`devtest/mkdist.ps1` then collects everything needed to run into `dist/MICROWEB`. See [tools/hangul/README.md](tools/hangul/README.md) (in Korean) for how the Hangul support works and how to use another font.
+
+## Credits
+* MicroWeb by [James Howard](https://github.com/jhhoward), GNU General Public License
+* [mTCP](http://www.brutmanlabs.org/mTCP/) by Michael Brutman
+* [Galmuri](https://github.com/quiple/galmuri) fonts by Lee Minseo, [SIL Open Font License 1.1](tools/hangul/fonts/Galmuri-LICENSE.txt)
+
+---
+
+## 한국어 안내
+MicroWeb-kr은 DOS용 웹 브라우저 [MicroWeb](https://github.com/jhhoward/MicroWeb)에 한글 표시와 입력을 더한 버전입니다. 최소 사양은 원본과 같은 8088, CGA입니다(메모리는 640K 권장). 주로 HP 200LX 실기에서 시험했고, 다른 화면 모드는 대부분 DOSBox-X에서만 확인했습니다.
+
+### 추가된 기능
+* **한글 표시**: UTF-8, EUC-KR, CP949 페이지를 읽고 현대 한글 11,172자를 모두 표시합니다.
+* **한글 입력**: 주소창과 폼 입력란에서 두벌식으로 입력합니다. **Shift+Space** 또는 **오른쪽 Alt**로 한/영을 바꾸고, 현재 상태는 화면 오른쪽 아래에 나옵니다.
+* **편의 기능**: F10 메뉴바, F1 도움말, 시작 페이지(`HOME.HTM`), F7/F8 글자 크기 조절
+* **안정성**: 초기화되지 않은 값 때문에 실제 기기에서 시작할 때 멈추던 문제 등을 고쳤습니다.
+
+### 실행
+빌드한 `MICROWEB.EXE`와 `.DAT` 파일 4개, `HAN*.FNT` 글꼴을 한 폴더에 넣고 실행합니다. HP 200LX에서는 다음과 같이 실행하면 화면 모드 선택을 건너뜁니다.
+
+```
+MICROWEB -video=b
+```
+
+### 한글 관련 옵션
+| 옵션 | 설명 |
+|---|---|
+| `-nohangul` | 한글 글꼴을 읽지 않아 메모리를 아낍니다 |
+| `-italic=N` | 모든 글자의 기울임 정도: 0 없음, 1, 2(기본) |
+| `-hgbold=none` | 한글은 굵게 그리지 않습니다 |
+| `-hgcache=N` | 크기마다 메모리에 둘 한글 글자 수(기본 128) |
+| `-hgpre=N` | 자주 쓰는 글자 N개를 시작할 때 미리 읽습니다(0-281) |
+| `-hgstore=#` | 한글 글꼴을 둘 곳: auto, file, xms, ems |
+
+### 글꼴 바꾸기
+`HAN1.FNT`, `HAN2.FNT`, `HAN3.FNT`가 각각 작은, 중간, 큰 글자입니다. CGA 계열 모드는 `HANCGA1-3.FNT`를, 320x200 등 저해상도 모드는 `HANLOW1-3.FNT`를 먼저 찾습니다. BDF 글꼴을 변환해 바꿀 수 있으며, 방법은 [tools/hangul/README.md](tools/hangul/README.md)에 있습니다.
+
+### 알려진 제한
+* 한자는 `?`로 표시됩니다.
+* 문자셋을 밝히지 않은 EUC-KR 페이지는 자동으로 알아보지 못합니다.
+* HTTPS 사이트에는 직접 접속할 수 없습니다. 위의 [HTTPS limitations](#https-limitations)를 참고하세요.

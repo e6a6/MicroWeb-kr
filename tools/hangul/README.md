@@ -13,10 +13,10 @@
 - **글꼴**: 완성형 글리프를 필요할 때 읽어 크기마다 작은 캐시(기본 128자)에 둡니다. EMS나 XMS가 있으면 KS 2,350자와 자모를 시작할 때 그쪽에 올려 둡니다. 한글 폭은 고정이라 줄바꿈 계산에는 글리프가 필요 없고, 화면에 그릴 때만 읽습니다.
 - **그리기**: 모든 서피스의 `DrawString`은 `Font::FetchGlyph`로 글리프를 얻습니다. 영문은 기존과 같은 표 조회이고, 한글 리드 바이트일 때만 [src/Hangul.cpp](../../src/Hangul.cpp)로 갑니다.
 
-## 나중에 한글 입력(IME)을 붙일 때
+## 한글 입력(IME)
 
-- 조합 결과(초·중·종성 → 유니코드 음절)를 `Hangul::EncodeUnicode`로 내부 코드로 바꿔 입력 필드 버퍼에 넣으면 됩니다.
-- 입력 필드의 커서 이동, Backspace/Delete, 마우스 위치 계산은 이미 `Hangul::CharLength` / `PreviousCharPosition`으로 문자 단위로 동작합니다.
+- 두벌식 조합은 [src/HanIME.cpp](../../src/HanIME.cpp)가 맡고, 결과를 `Hangul::EncodeUnicode`로 내부 코드로 바꿔 입력 필드 버퍼에 넣습니다.
+- 입력 필드의 커서 이동, Backspace/Delete, 마우스 위치 계산은 `Hangul::CharLength` / `PreviousCharPosition`으로 문자 단위로 동작합니다.
 - 조합 중인 자모 단독 글자(ㄱ, ㅏ 등)도 내부 코드와 글꼴에 들어 있습니다.
 - 전송 시 인코딩은 `Hangul::PercentEncode`가 처리합니다.
 
